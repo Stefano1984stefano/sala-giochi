@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="Cordoli Roventi">
+  <title>Cordoli Roventi</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3d4f8f"/>
+      <stop offset="1" stop-color="#1d2340"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="72" fill="url(#sky)"/>
+  <path d="M40 340 C140 250, 220 390, 320 310 C390 256, 450 290, 490 270" fill="none" stroke="#ff4d4d" stroke-width="54" stroke-linecap="round" stroke-dasharray="16 12"/>
+  <path d="M40 340 C140 250, 220 390, 320 310 C390 256, 450 290, 490 270" fill="none" stroke="#3a3f55" stroke-width="38" stroke-linecap="round"/>
+  <g transform="translate(256 330) rotate(-12)">
+    <rect x="-70" y="-28" width="140" height="56" rx="16" fill="#ffd23f" stroke="#1d1b3a" stroke-width="10"/>
+    <rect x="-22" y="-16" width="44" height="32" rx="8" fill="#1d2340"/>
+    <circle cx="-40" cy="30" r="14" fill="#1d1b3a"/>
+    <circle cx="40" cy="30" r="14" fill="#1d1b3a"/>
+    <circle cx="-40" cy="-30" r="14" fill="#1d1b3a"/>
+    <circle cx="40" cy="-30" r="14" fill="#1d1b3a"/>
+  </g>
+  <text x="256" y="108" text-anchor="middle" font-family="Liberation Sans, Arial, sans-serif" font-size="44" font-weight="900" fill="#ffd23f" stroke="#1d1b3a" stroke-width="10" paint-order="stroke">CORDOLI</text>
+  <text x="256" y="164" text-anchor="middle" font-family="Liberation Sans, Arial, sans-serif" font-size="42" font-weight="900" fill="#ffffff" stroke="#1d1b3a" stroke-width="10" paint-order="stroke">ROVENTI</text>
+</svg>

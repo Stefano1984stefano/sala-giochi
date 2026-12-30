@@ -1,0 +1,264 @@
+import { describe, it, expect } from 'vitest';
+import { Game, DT, MIN_CARS } from '../src/game.js';
+import { CARS, makeCar, stepCar, collide } from '../src/physics.js';
+import { TRACK, N, STEP, WALL, PIT, at, gridSlot, surfaceAt } from '../src/track.js';
+import { Predictor } from '../src/predict.js';
+
+const people = (n) => Array.from({ length: n }, (_, i) => ({ name: `G${i}`, color: i }));
+const run = (g, secs, until = () => false) => { for (let t = 0; t < secs && !until(); t += 1 / 60) g.step(1 / 60); };
+/** Gara in cui anche i posti dei giocatori li guida il computer. */
+const robots = (opts = {}) => {
+  const g = new Game(people(1));
+  Object.assign(g, opts);
+  g.action(0, { type: 'go' });
+  g.players[0].online = false;
+  return g;
+};
+const straight = (kind = 1, speed = 400) => {
+  const c = makeCar(kind, gridSlot(0));
+  c.vx = Math.cos(c.a) * speed; c.vy = Math.sin(c.a) * speed;
+  return c;
+};
+
+describe('pista', () => {
+  it('è un anello chiuso, con spazio tra un tratto e l’altro', () => {
+    for (let i = 0; i < N; i++) expect(Math.hypot(at(i + 1).x - TRACK[i].x, at(i + 1).y - TRACK[i].y)).toBeLessThan(STEP * 1.3);
+    let min = Infinity;
+    for (let i = 0; i < N; i += 3) for (let j = i + 60; j < N; j += 3) {
+      if (N - (j - i) < 60) continue;
+      min = Math.min(min, Math.hypot(TRACK[i].x - TRACK[j].x, TRACK[i].y - TRACK[j].y));
+    }
+    expect(min).toBeGreaterThan(WALL * 2);
+  });
+  it('conosce le superfici', () => {
+    expect(surfaceAt(20, 0)).toBe('asfalto');
+    expect(surfaceAt(20, -(PIT.near + 30))).toBe('asfalto');
+    expect(surfaceAt(20, 150)).toBe('erba');
+  });
+});
+
+describe('guida', () => {
+  it('sterzando forte le gomme slittano: l’auto punta più avanti di dove va', () => {
+    const c = straight(2, 550);
+    let slip = 0;
+    for (let t = 0; t < 0.6; t += DT) { stepCar(c, { s: 1, g: 1, b: 0 }, DT); slip = Math.max(slip, c.slip); }
+    expect(slip).toBeGreaterThan(0.2);
+    expect(Math.abs(Math.atan2(c.vy, c.vx) - c.a)).toBeGreaterThan(0.05);
+  });
+  it('il freno rallenta e sull’erba si va più piano', () => {
+    const c = straight();
+    for (let t = 0; t < 0.4; t += DT) stepCar(c, { b: 1 }, DT);
+    expect(Math.hypot(c.vx, c.vy)).toBeLessThan(250);
+    const grass = straight(1, 500);
+    for (let t = 0; t < 0.8; t += DT) { grass.surf = 'erba'; stepCar(grass, { g: 1 }, DT); }
+    expect(Math.hypot(grass.vx, grass.vy)).toBeLessThan(420);
+  });
+  it('con il muso contro le barriere e il gas premuto ci si libera da soli', () => {
+    const p = at(60);
+    const c = makeCar(1, { x: p.x + p.nx * (WALL - 30), y: p.y + p.ny * (WALL - 30), a: p.a + Math.PI / 2, i: 60, prog: 60 });
+    for (let t = 0; t < 5; t += DT) stepCar(c, { s: 0, g: 1, b: 0 }, DT);
+    expect(c.prog).toBeGreaterThan(75);
+  });
+  it('i contatti spingono senza fermare, e la leggera si sposta di più', () => {
+    const a = straight(0, 300), b = straight(2, 300);
+    b.x = a.x; b.y = a.y + 14;
+    const before = [a.y, b.y];
+    collide([a, b]);
+    expect(Math.abs(a.y - before[0])).toBeGreaterThan(Math.abs(b.y - before[1]));
+    expect(Math.hypot(a.vx, a.vy)).toBeGreaterThan(280);
+  });
+});
+
+describe('griglia e scelte', () => {
+  it('con il computer ci sono almeno 3 auto, senza solo i giocatori', () => {
+    const g = new Game(people(2));
+    expect(g.grid()).toHaveLength(MIN_CARS);
+    g.action(0, { type: 'bots', on: false });
+    expect(g.grid().map((c) => c.name)).toEqual(['G0', 'G1']);
+    g.action(0, { type: 'go' });
+    expect(g.cars).toHaveLength(2);
+  });
+  it('quattro giocatori: nessun robot, colori tutti diversi', () => {
+    const g = new Game(people(4));
+    expect(g.grid()).toHaveLength(4);
+    expect(new Set(new Game(people(2)).grid().map((c) => c.color)).size).toBe(3);
+  });
+  it('categoria, giri, soste e robot li sceglie solo chi crea la gara', () => {
+    const g = new Game(people(2));
+    for (const a of [{ type: 'pits', on: true }, { type: 'bots', on: false }, { type: 'laps', n: 10 }, { type: 'class', kind: 0 }, { type: 'go' }]) g.action(1, a);
+    expect([g.pits, g.bots, g.laps, g.kind, g.phase]).toEqual([false, true, 3, 1, 'scelta']);
+    g.action(0, { type: 'class', kind: 9 });
+    g.action(0, { type: 'laps', n: 7 });
+    expect([g.kind, g.laps]).toEqual([1, 3]);
+  });
+  it.each([0, 1, 2])('categoria %i: in pista ci sono solo auto di quella', (kind) => {
+    const g = new Game(people(2));
+    g.action(0, { type: 'class', kind });
+    g.action(0, { type: 'go' });
+    expect(g.cars.map((c) => c.kind)).toEqual([kind, kind, kind]);
+  });
+});
+
+describe('gara', () => {
+  it('parte dopo il semaforo', () => {
+    const g = new Game(people(1));
+    g.action(0, { type: 'go' });
+    const x = g.cars[0].x;
+    g.action(0, { type: 'in', s: 0, g: 1, n: 1 });
+    run(g, 3.9);
+    expect(g.cars[0].x).toBe(x);
+    run(g, 1);
+    expect(g.phase).toBe('gara');
+    expect(g.cars[0].x).toBeGreaterThan(x);
+  });
+  it.each([0, 1, 2])('i robot (bravura %i) finiscono la gara restando in pista', (level) => {
+    const g = robots({ level });
+    let off = 0, frames = 0;
+    run(g, 200, () => { frames++; off += g.cars.filter((c) => c.surf === 'erba' || c.surf === 'ghiaia').length; return !!g.cars[0].done; });
+    expect(g.cars[0].lap).toBe(3);
+    expect(off / frames).toBeLessThan(0.1);
+    expect(g.cars[0].done).toBeGreaterThan(50);
+  });
+});
+
+describe('classifica', () => {
+  it('la gara finisce quando arrivano i giocatori', () => {
+    const g = new Game(people(1));
+    g.action(0, { type: 'go' });
+    run(g, 4.1);
+    Object.assign(g.cars[0], { x: at(-2).x, y: at(-2).y, a: at(-2).a, i: N - 2, prog: 3 * N - 2 });
+    g.cars[0].lap = 2;
+    g.action(0, { type: 'in', g: 1, n: 1 });
+    run(g, 3, () => g.phase === 'fine');
+    expect(g.phase).toBe('fine');
+    expect(g.results[0].name).toBe('G0');
+    g.action(0, { type: 'again' });
+    expect(g.phase).toBe('scelta');
+  });
+});
+
+describe('le categorie sono diverse', () => {
+  const lap = (kind, level) => {
+    const g = robots({ kind, level, bots: false });
+    run(g, 200, () => !!g.cars[0].done);
+    return g.cars[0].best;
+  };
+  it('la monoposto è nettamente la più veloce sul giro', () => {
+    const [mono, turismo, stock] = [0, 1, 2].map((k) => lap(k, 1));
+    expect(mono).toBeLessThan(turismo - 3);
+    expect(mono).toBeLessThan(stock - 3);
+  });
+  it('la monoposto tiene la curva molto più della stock car', () => {
+    const turned = (kind) => { // quanto ha girato la traiettoria in mezzo secondo, a pari velocità
+      const c = straight(kind, 450);
+      const before = Math.atan2(c.vy, c.vx);
+      for (let t = 0; t < 0.5; t += DT) stepCar(c, { s: 1, g: 1 }, DT);
+      return Math.abs(Math.atan2(Math.sin(Math.atan2(c.vy, c.vx) - before), Math.cos(Math.atan2(c.vy, c.vx) - before)));
+    };
+    expect(turned(0)).toBeGreaterThan(turned(2) * 1.6);
+  });
+});
+
+describe('soste ai box', () => {
+  it('senza l’opzione niente si consuma', () => {
+    const g = robots();
+    run(g, 40);
+    expect(g.cars.every((c) => c.fuel === 1 && c.wear === 0)).toBe(true);
+  });
+  it('gomme e benzina calano; a secco si va piano', () => {
+    const c = straight(); c.pits = true;
+    for (let t = 0; t < 1; t += DT) stepCar(c, { g: 1 }, DT);
+    expect(c.fuel).toBeLessThan(1);
+    expect(c.wear).toBeGreaterThan(0);
+    c.fuel = 0;
+    for (let t = 0; t < 2.5; t += DT) stepCar(c, { g: 1 }, DT);
+    expect(Math.hypot(c.vx, c.vy)).toBeLessThan(230);
+  });
+  it('nella corsia dei box ci si ferma, si fa il pieno e si cambiano le gomme', () => {
+    const p = at(2), mid = -(PIT.near + PIT.far) / 2;
+    const c = makeCar(1, { x: p.x + p.nx * mid, y: p.y + p.ny * mid, a: p.a, i: 2, prog: 2 });
+    Object.assign(c, { pits: true, fuel: 0.2, wear: 0.9, vx: Math.cos(p.a) * 200, vy: Math.sin(p.a) * 200 });
+    let stopped = false;
+    for (let t = 0; t < 7; t += DT) { stepCar(c, { g: 1 }, DT); if (c.service > 0) stopped = true; }
+    expect(stopped).toBe(true);
+    expect(c.fuel).toBeGreaterThan(0.85);
+    expect(c.wear).toBeLessThan(0.2);
+  });
+  it('nelle gare lunghe i robot si fermano da soli e non restano a secco', () => {
+    const g = robots({ pits: true, laps: 10 });
+    let stops = 0, dry = 0, was = false;
+    run(g, 600, () => { const s = g.cars[0].service > 0; if (s && !was) stops++; was = s; dry += g.cars.filter((c) => c.fuel <= 0).length; return !!g.cars[0].done; });
+    expect(g.cars[0].lap).toBe(10);
+    expect(stops).toBeGreaterThanOrEqual(1);
+    expect(dry).toBe(0);
+  });
+});
+
+describe('predizione sul telefono', () => {
+  it('la propria auto si muove subito e resta vicina a quella dell’arbitro', () => {
+    const g = new Game(people(2));
+    g.action(0, { type: 'go' });
+    run(g, 4.1);
+    const p = new Predictor();
+    let worst = 0, time = 0, jumps = 0, last = null;
+    const late = [];
+    for (let k = 0; k < 240; k++) {
+      time += 1 / 60;
+      const mine = { s: k > 90 && k < 120 ? 1 : 0, g: 1, b: 0 };
+      if (k % 6 === 0) late.push({ at: k + 6, n: p.input(mine, time), mine });
+      for (const m of late) if (m.at === k) g.action(1, { type: 'in', ...m.mine, n: m.n });
+      g.step(1 / 60);
+      p.advance(1 / 60, mine);
+      const now = p.shown()[1];
+      last = now ? { x: now.x + now.ox, y: now.y + now.oy } : null;
+      if (k % 3 === 0) p.snapshot(JSON.parse(JSON.stringify(g.view())), 1, time);
+      const s = p.shown()[1];
+      if (k > 60 && last) jumps = Math.max(jumps, Math.hypot(s.x + s.ox - last.x, s.y + s.oy - last.y));
+      if (k > 60) worst = Math.max(worst, Math.hypot(p.cars[1].x + p.cars[1].ox - g.cars[1].x, p.cars[1].y + p.cars[1].oy - g.cars[1].y));
+    }
+    expect(worst).toBeLessThan(120);
+    expect(jumps).toBeLessThan(4); // l'arrivo di una fotografia non fa saltare l'auto
+  });
+});
+
+describe('distacchi', () => {
+  it('ogni auto sa di quanti secondi è dietro a quella che la precede', () => {
+    const g = robots();
+    run(g, 20);
+    const v = g.view();
+    expect(v.cars[v.order[0]].gap).toBeNull();
+    for (const i of v.order.slice(1)) {
+      expect(v.cars[i].gap.s).toBeGreaterThanOrEqual(0);
+      expect(v.cars[i].gap.s).toBeLessThan(8);
+    }
+  });
+  it('il doppiato ha il distacco in giri', () => {
+    const g = robots();
+    run(g, 6);
+    g.cars[0].prog += N * 2;
+    const v = g.view();
+    expect(v.cars[v.order[1]].gap.laps).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe('livello difficile', () => {
+  const bestBot = (level) => {
+    const g = new Game(people(1));
+    Object.assign(g, { level });
+    g.action(0, { type: 'go' });
+    g.players[0].online = false;
+    run(g, 120, () => g.cars.every((c) => c.done));
+    return Math.min(...g.cars.slice(1).map((c) => c.best));
+  };
+  it('le auto del computer sono almeno il 10% più veloci che a normale', () => {
+    expect(bestBot(2)).toBeLessThan(bestBot(1) * 0.9);
+  });
+  it('la spinta in più va solo al computer, mai ai giocatori', () => {
+    const g = new Game(people(1));
+    g.action(0, { type: 'level', n: 2 });
+    g.action(0, { type: 'go' });
+    run(g, 8);
+    expect(g.cars[0].boost).toBe(1);
+    expect(g.cars[1].boost).toBeGreaterThan(1);
+  });
+});

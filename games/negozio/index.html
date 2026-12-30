@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#3b2a6b">
+  <meta name="description" content="Apri il tuo negozio di carte da collezione, da solo o in due.">
+  <title>Negozio di Carte</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'><rect width='10' height='10' rx='3' fill='%23ffd23f'/></svg>">
+  <link rel="stylesheet" href="./src/comune/base.css">
+  <link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+  <main id="menu" class="panel">
+    <h1>Negozio <span>di Carte</span></h1>
+    <p class="sub">Ordina, riempi gli scaffali, spacchetta e servi i clienti. Da soli o in due!</p>
+    <label>Il tuo nome <input id="name" maxlength="12" autocomplete="off" placeholder="Nome"></label>
+    <div id="colors" role="radiogroup" aria-label="Il tuo colore"></div>
+    <button id="solo" type="button">Gioca da solo</button>
+    <button id="create" type="button">Apri in due (crea stanza)</button>
+    <div class="row">
+      <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="CODICE" aria-label="Codice stanza">
+      <button id="join" type="button">Entra</button>
+    </div>
+    <p id="error" role="alert"></p>
+    <p id="saved" class="help"></p>
+    <button id="menu-load" type="button" class="ghost">📂 Carica partita</button>
+    <button id="wipe" type="button" class="ghost" hidden>Ricomincia da capo</button>
+    <a href="../">← Sala Giochi</a>
+  </main>
+
+  <section id="lobby" class="panel" hidden>
+    <p class="sub">Codice del negozio</p>
+    <div id="room-code"></div>
+    <div id="qr"></div>
+    <button id="share" type="button" class="ghost">Copia link di invito</button>
+    <ul id="players"></ul>
+    <button id="start" type="button">Entra in negozio</button>
+    <p id="wait" class="sub"></p>
+    <button id="leave" type="button" class="ghost">Esci</button>
+  </section>
+
+  <div id="game" hidden>
+    <header><button id="mute" type="button">Audio sì</button><div id="info"></div><button id="quit" type="button">Esci</button></header>
+    <div id="players-line"></div>
+    <div id="savebar" hidden><button id="save-btn" type="button">💾 Salva partita</button><button id="load-btn" type="button">📂 Carica partita</button></div>
+    <div id="view"></div>
+    <nav id="tabs"></nav>
+    <div id="modal" hidden></div>
+    <p id="toast" role="status" hidden></p>
+  </div>
+  <div id="slots" hidden></div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

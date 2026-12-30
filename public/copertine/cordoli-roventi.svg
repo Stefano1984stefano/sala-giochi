@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" role="img" aria-label="Cordoli Roventi">
+  <title>Cordoli Roventi</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3d4f8f"/>
+      <stop offset="1" stop-color="#1d2340"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="720" fill="url(#sky)"/>
+  <g fill="#ffffff" opacity="0.12">
+    <path d="M640 340 L1280 20 L1280 120 Z"/>
+    <path d="M640 340 L1280 230 L1280 340 Z"/>
+    <path d="M640 340 L1280 450 L1280 560 Z"/>
+    <path d="M640 340 L0 20 L0 120 Z"/>
+    <path d="M640 340 L0 230 L0 340 Z"/>
+    <path d="M640 340 L0 450 L0 560 Z"/>
+  </g>
+  <path d="M0 430 Q220 360 420 430 T840 430 T1280 400 V720 H0 Z" fill="#2f8a45"/>
+  <path d="M80 560 C220 470, 360 620, 520 540 C700 450, 820 620, 1040 520 C1140 476, 1200 500, 1280 470" fill="none" stroke="#3a3f55" stroke-width="118" stroke-linecap="round"/>
+  <path d="M80 560 C220 470, 360 620, 520 540 C700 450, 820 620, 1040 520 C1140 476, 1200 500, 1280 470" fill="none" stroke="#ff4d4d" stroke-width="132" stroke-linecap="round" stroke-dasharray="28 22" opacity="0.95"/>
+  <path d="M80 560 C220 470, 360 620, 520 540 C700 450, 820 620, 1040 520 C1140 476, 1200 500, 1280 470" fill="none" stroke="#3a3f55" stroke-width="100" stroke-linecap="round"/>
+  <path d="M80 560 C220 470, 360 620, 520 540 C700 450, 820 620, 1040 520 C1140 476, 1200 500, 1280 470" fill="none" stroke="#f4f7ff" stroke-width="6" stroke-dasharray="22 18"/>
+  <g transform="translate(430 545) rotate(-18)">
+    <rect x="-54" y="-22" width="108" height="44" rx="14" fill="#ffd23f" stroke="#1d1b3a" stroke-width="8"/>
+    <rect x="-18" y="-14" width="36" height="28" rx="8" fill="#1d2340"/>
+    <circle cx="-32" cy="24" r="12" fill="#1d1b3a"/>
+    <circle cx="32" cy="24" r="12" fill="#1d1b3a"/>
+    <circle cx="-32" cy="-24" r="12" fill="#1d1b3a"/>
+    <circle cx="32" cy="-24" r="12" fill="#1d1b3a"/>
+  </g>
+  <g transform="translate(760 500) rotate(16)">
+    <rect x="-50" y="-20" width="100" height="40" rx="12" fill="#ff5a5a" stroke="#1d1b3a" stroke-width="8"/>
+    <rect x="-16" y="-12" width="32" height="24" rx="7" fill="#1d2340"/>
+    <circle cx="-28" cy="22" r="11" fill="#1d1b3a"/>
+    <circle cx="28" cy="22" r="11" fill="#1d1b3a"/>
+    <circle cx="-28" cy="-22" r="11" fill="#1d1b3a"/>
+    <circle cx="28" cy="-22" r="11" fill="#1d1b3a"/>
+  </g>
+  <g transform="translate(1040 455) rotate(-8)">
+    <rect x="-46" y="-18" width="92" height="36" rx="12" fill="#2ec4ff" stroke="#1d1b3a" stroke-width="8"/>
+    <rect x="-14" y="-11" width="28" height="22" rx="6" fill="#1d2340"/>
+    <circle cx="-26" cy="20" r="10" fill="#1d1b3a"/>
+    <circle cx="26" cy="20" r="10" fill="#1d1b3a"/>
+    <circle cx="-26" cy="-20" r="10" fill="#1d1b3a"/>
+    <circle cx="26" cy="-20" r="10" fill="#1d1b3a"/>
+  </g>
+  <text x="640" y="150" text-anchor="middle" font-family="Liberation Sans, Arial, sans-serif" font-size="84" font-weight="900" fill="#ffd23f" stroke="#1d1b3a" stroke-width="16" paint-order="stroke">CORDOLI</text>
+  <text x="640" y="258" text-anchor="middle" font-family="Liberation Sans, Arial, sans-serif" font-size="80" font-weight="900" fill="#ffffff" stroke="#1d1b3a" stroke-width="16" paint-order="stroke">ROVENTI</text>
+</svg>

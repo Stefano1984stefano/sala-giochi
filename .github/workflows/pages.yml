@@ -18,16 +18,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm ci && npm test && npm run build
-        working-directory: linea-di-fuoco
-      - run: |
-          mkdir -p _site
-          cp index.html _site/
-          cp -r ondate palline _site/
-          cp -r linea-di-fuoco/dist _site/linea-di-fuoco
+      - run: npm ci && npm run build
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: _site
+          path: dist
   deploy:
     needs: build
     runs-on: ubuntu-latest

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#0b1020">
+  <meta name="description" content="Corsa a ostacoli per 1-4 giocatori, da telefono e computer.">
+  <title>Corsa Pazza</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'><rect width='10' height='10' rx='2' fill='%23ffd23f'/></svg>">
+  <link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <div id="touch" hidden>
+    <div id="stick-zone"></div>
+    <div id="stick"><div id="knob"></div></div>
+    <button id="jump" type="button">SALTA</button>
+    <button id="power" type="button" hidden></button>
+  </div>
+
+  <div id="hud" hidden>
+    <div id="timer">0.0</div>
+    <div id="bar"></div>
+    <div id="gaps"></div>
+    <button id="mute" type="button" class="small">Audio sì</button>
+    <button id="quit" type="button" class="small">Esci</button>
+    <div id="big"></div>
+    <div id="held" hidden></div>
+    <div id="toast" role="status"></div>
+  </div>
+
+  <main id="menu" class="panel">
+    <h1>Corsa <span>Pazza</span></h1>
+    <p class="sub">Corsa a ostacoli da 1 a 4 robottini</p>
+    <label>Il tuo nome <input id="name" maxlength="12" autocomplete="off" placeholder="Nome"></label>
+    <div id="colors" role="radiogroup" aria-label="Colore del robottino"></div>
+    <button id="create" type="button">Crea stanza</button>
+    <div class="row">
+      <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="CODICE" aria-label="Codice stanza">
+      <button id="join" type="button">Entra</button>
+    </div>
+    <div class="row">
+      <select id="solo-course" aria-label="Percorso di allenamento"></select>
+      <button id="solo" type="button" class="ghost">Gioca da solo</button>
+    </div>
+    <label>Robot avversari <select id="solo-robots"><option value="no">Nessuno (allenamento)</option><option value="facile">Facili</option><option value="normale" selected>Normali</option><option value="difficile">Forti</option></select></label>
+    <p id="record" class="sub"></p>
+    <details><summary>Comandi sul telefono</summary>
+      <label>Sensibilità levetta <select id="steer"><option value="bassa">Bassa</option><option value="media">Media</option><option value="alta">Alta</option></select></label>
+      <label class="check"><input type="checkbox" id="autorun"> Corsa automatica (la levetta sterza)</label>
+    </details>
+    <p id="error" role="alert"></p>
+    <p class="help">Computer: WASD o frecce, spazio per saltare, E per il potere.<br>Telefono (dritto o girato): levetta a sinistra, SALTA e potere a destra.</p>
+    <a href="../">← Sala Giochi</a>
+  </main>
+
+  <section id="lobby" class="panel" hidden>
+    <p class="sub">Codice stanza</p>
+    <div id="room-code"></div>
+    <div id="qr"></div>
+    <button id="share" type="button" class="ghost">Copia link di invito</button>
+    <ul id="players"></ul>
+    <div id="options">
+      <label>Percorso <select id="course"></select></label>
+      <p id="course-info" class="sub"></p>
+      <label>Robot nei posti vuoti <select id="robots"><option value="no">Nessuno</option><option value="facile">Facili</option><option value="normale">Normali</option><option value="difficile">Forti</option></select></label>
+      <label class="check"><input type="checkbox" id="tournament"> Torneo in 5 gare</label>
+      <label class="check"><input type="checkbox" id="teams"> Squadre (tocca un nome per spostarlo)</label>
+    </div>
+    <p id="summary" class="sub"></p>
+    <button id="start" type="button">Via alla gara!</button>
+    <p id="wait">Aspetta che parta la gara…</p>
+    <button id="leave" type="button" class="ghost">Esci</button>
+  </section>
+
+  <section id="results" class="panel" hidden>
+    <h2 id="results-title">Classifica</h2>
+    <ol id="ranking"></ol>
+    <p id="team-score"></p>
+    <button id="again" type="button">Rivincita</button>
+    <p id="wait-again">Aspetta la rivincita…</p>
+    <button id="to-lobby" type="button" class="ghost">Cambia percorso o squadre</button>
+    <button id="home" type="button" class="ghost">Menu</button>
+  </section>
+
+  <div id="confetti" aria-hidden="true"></div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

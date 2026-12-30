@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#3a2466">
+  <meta name="description" content="Avventura di squadra nel castello stregato, da 1 a 4 giocatori.">
+  <title>Castello stregato</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'><rect width='10' height='10' rx='3' fill='%23ffd23f'/></svg>">
+  <link rel="stylesheet" href="./src/comune/base.css">
+  <link rel="stylesheet" href="./src/comune/play.css">
+  <link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+  <main id="menu" class="panel">
+    <h1>Castello <span>stregato</span></h1>
+    <p class="sub">Tre chiavi, un fantasma pasticcione e un portone da aprire insieme. Da 1 a 4 eroi!</p>
+    <label>Il tuo nome <input id="name" maxlength="12" autocomplete="off" placeholder="Nome"></label>
+    <div id="colors" role="radiogroup" aria-label="Il tuo colore"></div>
+    <button id="create" type="button">Crea stanza</button>
+    <div class="row">
+      <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="CODICE" aria-label="Codice stanza">
+      <button id="join" type="button">Entra</button>
+    </div>
+    <button id="solo" type="button" class="ghost">Gioca da solo con i robot</button>
+    <p id="error" role="alert"></p>
+    <p class="help">Trascina il dito per camminare. Premi LUCE! per fermare il fantasma. Se un amico è in una bolla, toccalo.</p>
+    <a href="../">← Sala Giochi</a>
+  </main>
+
+  <section id="lobby" class="panel" hidden>
+    <p class="sub">Codice stanza</p>
+    <div id="room-code"></div>
+    <div id="qr"></div>
+    <button id="share" type="button" class="ghost">Copia link di invito</button>
+    <ul id="players"></ul>
+    <div id="options" hidden>
+      <label>Robot <select id="robots"><option value="auto">Riempiono i posti (4 eroi)</option><option value="uno">Solo un robot</option><option value="no">Nessun robot</option></select></label>
+      <label>Difficoltà <select id="level"><option value="facile">Facile (7 minuti)</option><option value="normale" selected>Normale (5 minuti e mezzo)</option><option value="difficile">Difficile (2 fantasmi, 5 minuti)</option></select></label>
+    </div>
+    <button id="start" type="button">Via!</button>
+    <p id="wait" class="sub"></p>
+    <button id="leave" type="button" class="ghost">Esci</button>
+  </section>
+
+  <div id="game" hidden>
+    <header><button id="mute" type="button">Audio sì</button><div id="scores"></div><button id="quit" type="button">Esci</button></header>
+    <div id="info"></div>
+    <div id="play">
+      <canvas id="canvas"></canvas>
+      <p id="toast" hidden></p>
+      <button id="action" type="button">🔦 LUCE!</button>
+      <div id="card" hidden></div>
+    </div>
+    <div id="end" hidden>
+      <button id="again" type="button">Rivincita</button>
+      <button id="to-lobby" type="button" class="ghost">Sala d’attesa</button>
+    </div>
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

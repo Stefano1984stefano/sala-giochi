@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="Negozio di Carte">
+  <title>Negozio di Carte</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7a5cff"/>
+      <stop offset="1" stop-color="#3b2a6b"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="72" fill="url(#sky)"/>
+  <g transform="translate(256 330)">
+    <rect x="-130" y="-20" width="260" height="150" rx="16" fill="#f4efe4" stroke="#1d1b3a" stroke-width="10"/>
+    <rect x="-130" y="-70" width="260" height="58" rx="16" fill="#ff5a8a" stroke="#1d1b3a" stroke-width="10"/>
+    <rect x="-96" y="8" width="52" height="78" rx="8" fill="#ffe08a" stroke="#1d1b3a" stroke-width="8"/>
+    <rect x="-26" y="8" width="52" height="78" rx="8" fill="#2ec4ff" stroke="#1d1b3a" stroke-width="8"/>
+    <rect x="44" y="8" width="52" height="78" rx="8" fill="#5fe08a" stroke="#1d1b3a" stroke-width="8"/>
+  </g>
+  <text x="256" y="108" text-anchor="middle" font-family="Liberation Sans, Arial, sans-serif" font-size="46" font-weight="900" fill="#ffd23f" stroke="#1d1b3a" stroke-width="10" paint-order="stroke">NEGOZIO</text>
+  <text x="256" y="164" text-anchor="middle" font-family="Liberation Sans, Arial, sans-serif" font-size="42" font-weight="900" fill="#ffffff" stroke="#1d1b3a" stroke-width="10" paint-order="stroke">DI CARTE</text>
+</svg>

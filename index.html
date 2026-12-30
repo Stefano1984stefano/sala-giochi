@@ -1,21 +1,48 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="it">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sala Giochi</title>
-<style>
-  body{margin:0;min-height:100vh;background:#1c1814;color:#f3e9d8;font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:32px 16px}
-  h1{color:#e0a24a}
-  a{display:block;width:min(420px,100%);box-sizing:border-box;margin:8px 0;padding:20px;border:2px solid #e0a24a;border-radius:12px;color:inherit;text-decoration:none}
-  a:hover,a:focus{background:#2c251d}
-  strong{font-size:1.3rem}
-</style>
-</head>
-<body>
-<h1>Sala Giochi</h1>
-<a href="linea-di-fuoco/"><strong>Linea di Fuoco</strong><br>Sparatutto a squadre, nel browser</a>
-<a href="ondate/"><strong>Ondate</strong><br>Sparatutto a ondate di nemici</a>
-<a href="palline/"><strong>Palline nel cerchio</strong><br>Le palline rimbalzano e guadagni soldi</a>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Sala Giochi: scegli una scheda e gioca. Nessun account, nessun dato raccolto."
+    />
+    <meta name="theme-color" content="#0b1020" />
+    <title>Sala Giochi</title>
+    <meta property="og:title" content="Sala Giochi">
+    <meta property="og:image" content="https://stefano1984stefano.github.io/sala-giochi/og.jpg">
+    <meta property="og:image:type" content="image/jpeg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <div class="page">
+      <header class="hero">
+        <p class="kicker">Per Stefano e i ragazzi</p>
+        <h1>Sala Giochi</h1>
+        <p class="lead">
+          Scegli una scheda, premi Gioca e si parte. Funziona sul telefono e sul
+          computer. Nessun account, niente da scaricare.
+        </p>
+      </header>
+
+      <main>
+        <section aria-labelledby="giochi-title">
+          <div class="section-head">
+            <h2 id="giochi-title">I giochi</h2>
+            <p>Una scheda, un gioco.</p>
+          </div>
+          <div id="game-grid" class="game-grid"></div>
+        </section>
+      </main>
+
+      <footer class="footer">
+        <p>Sala Giochi · nessun login · nessun dato raccolto</p>
+      </footer>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
 </html>

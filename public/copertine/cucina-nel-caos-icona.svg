@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="Cucina nel Caos">
+  <title>Cucina nel Caos</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffb347"/>
+      <stop offset="1" stop-color="#ffe08a"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="72" fill="url(#sky)"/>
+  <rect y="340" width="512" height="172" fill="#ff7a45"/>
+  <g fill="#fff" opacity="0.28">
+    <rect x="0" y="340" width="64" height="64"/>
+    <rect x="64" y="404" width="64" height="64"/>
+    <rect x="128" y="340" width="64" height="64"/>
+    <rect x="192" y="404" width="64" height="64"/>
+    <rect x="256" y="340" width="64" height="64"/>
+    <rect x="320" y="404" width="64" height="64"/>
+    <rect x="384" y="340" width="64" height="64"/>
+    <rect x="448" y="404" width="64" height="64"/>
+  </g>
+  <g transform="translate(256 360)">
+    <circle cx="0" cy="-86" r="36" fill="#ffd3a8" stroke="#1d1b3a" stroke-width="8"/>
+    <circle cx="-12" cy="-92" r="5" fill="#1d1b3a"/>
+    <circle cx="12" cy="-92" r="5" fill="#1d1b3a"/>
+    <path d="M-12 -70 Q0 -58 12 -70" fill="none" stroke="#1d1b3a" stroke-width="5" stroke-linecap="round"/>
+    <path d="M-40 -122 Q0 -166 40 -122 L32 -106 H-32 Z" fill="#fff" stroke="#1d1b3a" stroke-width="8" stroke-linejoin="round"/>
+    <rect x="-44" y="-46" width="88" height="96" rx="24" fill="#fff" stroke="#1d1b3a" stroke-width="8"/>
+  </g>
+  <g transform="translate(256 430)">
+    <rect x="-70" y="-18" width="140" height="52" rx="14" fill="#d9dde8" stroke="#1d1b3a" stroke-width="8"/>
+    <ellipse cx="0" cy="-18" rx="70" ry="18" fill="#f4f6fb" stroke="#1d1b3a" stroke-width="8"/>
+  </g>
+  <text x="256" y="108" text-anchor="middle" font-family="Liberation Sans, Arial, sans-serif" font-size="64" font-weight="900" fill="#ff5a5f" stroke="#1d1b3a" stroke-width="12" paint-order="stroke">CUCINA</text>
+  <text x="256" y="176" text-anchor="middle" font-family="Liberation Sans, Arial, sans-serif" font-size="48" font-weight="900" fill="#7b4fd6" stroke="#1d1b3a" stroke-width="10" paint-order="stroke">CAOS</text>
+</svg>

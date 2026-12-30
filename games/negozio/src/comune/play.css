@@ -1,0 +1,22 @@
+#options { display: flex; flex-direction: column; gap: 6px; }
+#game { position: fixed; inset: 0; height: 100dvh; display: flex; flex-direction: column; touch-action: none;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+header button { white-space: nowrap; }
+#info { display: flex; justify-content: center; gap: 14px; font-size: 15px; padding: 0 8px 6px; text-align: center; font-weight: 800; }
+#play { flex: 1; min-height: 0; position: relative; container-type: size; touch-action: none; }
+#canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.stick { position: absolute; width: 100px; height: 100px; margin: -50px 0 0 -50px; border-radius: 50%; border: 3px solid #fff8; background: #0003; pointer-events: none; }
+.knob { position: absolute; left: 27px; top: 27px; width: 40px; height: 40px; border-radius: 50%; background: #fffc; }
+#action { position: absolute; right: 14px; bottom: 16px; width: 96px; height: 96px; border-radius: 50%; font-size: 17px; font-weight: 900;
+  border: 4px solid #fff; z-index: 1; touch-action: none; }
+#action:disabled { opacity: .55; }
+#toast { position: absolute; left: 6%; right: 6%; top: 8px; text-align: center; font-weight: 900; font-size: 15px; background: #0b1020e6; border-radius: 12px; padding: 8px; pointer-events: none; z-index: 1; }
+#card { position: absolute; inset: 2% 4%; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 2cqh;
+  background: #1f1a40f5; border: 4px solid #ffd23f; border-radius: 20px; padding: 14px; text-align: center; overflow-y: auto; }
+#card > * { flex-shrink: 0; }
+#card h2 { font-size: min(8cqh, 27px); color: #ffd23f; }
+#card p { font-size: min(4.6cqh, 16px); white-space: pre-line; }
+#card b.big { font-size: min(16cqh, 70px); }
+#card ol { list-style: none; padding: 0; width: 100%; display: flex; flex-direction: column; gap: 6px; }
+#card li { display: flex; justify-content: space-between; gap: 8px; font-weight: 800; padding: 6px 10px; }
+#end { position: relative; z-index: 2; }

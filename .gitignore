@@ -1,0 +1,15 @@
+node_modules
+dist
+.DS_Store
+*.log
+public/corsa-pazza/
+public/bombe/
+public/disegna/
+public/torta/
+public/sfide/
+public/cucina/
+public/pirati/
+public/castello/
+public/negozio/
+public/cordoli/
+public/linea-di-fuoco/

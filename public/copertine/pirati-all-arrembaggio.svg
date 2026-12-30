@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" role="img" aria-label="Pirati all'arrembaggio">
+  <title>Pirati all'arrembaggio</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3ec6ff"/>
+      <stop offset="1" stop-color="#155f8f"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="720" fill="url(#sky)"/>
+  <g fill="#ffffff" opacity="0.16">
+    <path d="M640 340 L1280 20 L1280 120 Z"/>
+    <path d="M640 340 L1280 230 L1280 340 Z"/>
+    <path d="M640 340 L1280 450 L1280 560 Z"/>
+    <path d="M640 340 L0 20 L0 120 Z"/>
+    <path d="M640 340 L0 230 L0 340 Z"/>
+    <path d="M640 340 L0 450 L0 560 Z"/>
+  </g>
+  <path d="M0 470 Q160 430 320 470 T640 470 T960 470 T1280 470 V720 H0 Z" fill="#1d7fbf" stroke="#1d1b3a" stroke-width="10"/>
+  <path d="M0 530 Q180 500 360 530 T720 530 T1080 530 T1280 530 V720 H0 Z" fill="#0e4f86"/>
+  <g transform="translate(300 455)">
+    <path d="M-150 20 Q-120 70 0 78 Q120 70 150 20 L120 8 H-120 Z" fill="#c9844a" stroke="#1d1b3a" stroke-width="10" stroke-linejoin="round"/>
+    <rect x="-8" y="-150" width="16" height="160" rx="6" fill="#6b3f24" stroke="#1d1b3a" stroke-width="8"/>
+    <path d="M8 -140 L120 -70 L8 -20 Z" fill="#fff6d8" stroke="#1d1b3a" stroke-width="10" stroke-linejoin="round"/>
+    <path d="M-8 -120 L-110 -55 L-8 -10 Z" fill="#ff5a5a" stroke="#1d1b3a" stroke-width="10" stroke-linejoin="round"/>
+    <circle cx="70" cy="-78" r="16" fill="#1d1b3a"/>
+    <circle cx="64" cy="-82" r="4" fill="#fff"/>
+    <circle cx="78" cy="-82" r="4" fill="#fff"/>
+  </g>
+  <g transform="translate(980 500)">
+    <ellipse cx="0" cy="48" rx="78" ry="16" fill="#1d1b3a" opacity="0.18"/>
+    <rect x="-70" y="-10" width="140" height="58" rx="16" fill="#ffd23f" stroke="#1d1b3a" stroke-width="10"/>
+    <path d="M-70 8 H70" stroke="#1d1b3a" stroke-width="8"/>
+    <circle cx="0" cy="18" r="12" fill="#c9844a" stroke="#1d1b3a" stroke-width="6"/>
+    <circle cx="-28" cy="-28" r="18" fill="#ffe08a" stroke="#1d1b3a" stroke-width="8"/>
+    <circle cx="8" cy="-36" r="18" fill="#ffe08a" stroke="#1d1b3a" stroke-width="8"/>
+    <circle cx="36" cy="-22" r="16" fill="#ffe08a" stroke="#1d1b3a" stroke-width="8"/>
+  </g>
+  <g transform="translate(640 545)">
+    <rect x="-78" y="-8" width="120" height="36" rx="12" fill="#3a3a48" stroke="#1d1b3a" stroke-width="8"/>
+    <circle cx="-48" cy="28" r="18" fill="#1d1b3a"/>
+    <circle cx="18" cy="28" r="18" fill="#1d1b3a"/>
+    <circle cx="62" cy="-18" r="16" fill="#2b2b36" stroke="#1d1b3a" stroke-width="8"/>
+    <path d="M78 -28 L128 -62" stroke="#ff8a3d" stroke-width="10" stroke-linecap="round"/>
+  </g>
+  <text x="640" y="150" text-anchor="middle" font-family="Liberation Sans, Arial, sans-serif" font-size="92" font-weight="900" fill="#ffd23f" stroke="#1d1b3a" stroke-width="16" paint-order="stroke">PIRATI</text>
+  <text x="640" y="262" text-anchor="middle" font-family="Liberation Sans, Arial, sans-serif" font-size="68" font-weight="900" fill="#ffffff" stroke="#1d1b3a" stroke-width="16" paint-order="stroke">ALL'ARREMBAGGIO</text>
+</svg>

@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" role="img" aria-label="Cucina nel Caos">
+  <title>Cucina nel Caos</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffb347"/>
+      <stop offset="1" stop-color="#ffe08a"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="720" fill="url(#sky)"/>
+  <g fill="#ffffff" opacity="0.22">
+    <path d="M640 340 L1280 20 L1280 120 Z"/>
+    <path d="M640 340 L1280 230 L1280 340 Z"/>
+    <path d="M640 340 L1280 450 L1280 560 Z"/>
+    <path d="M640 340 L0 20 L0 120 Z"/>
+    <path d="M640 340 L0 230 L0 340 Z"/>
+    <path d="M640 340 L0 450 L0 560 Z"/>
+  </g>
+  <rect y="500" width="1280" height="220" fill="#ff7a45"/>
+  <g fill="#fff" opacity="0.28">
+    <rect x="0" y="500" width="90" height="90"/>
+    <rect x="90" y="590" width="90" height="90"/>
+    <rect x="180" y="500" width="90" height="90"/>
+    <rect x="270" y="590" width="90" height="90"/>
+    <rect x="360" y="500" width="90" height="90"/>
+    <rect x="450" y="590" width="90" height="90"/>
+    <rect x="540" y="500" width="90" height="90"/>
+    <rect x="630" y="590" width="90" height="90"/>
+    <rect x="720" y="500" width="90" height="90"/>
+    <rect x="810" y="590" width="90" height="90"/>
+    <rect x="900" y="500" width="90" height="90"/>
+    <rect x="990" y="590" width="90" height="90"/>
+    <rect x="1080" y="500" width="90" height="90"/>
+    <rect x="1170" y="590" width="90" height="90"/>
+  </g>
+  <g transform="translate(300 500)">
+    <circle cx="0" cy="-78" r="40" fill="#ffd3a8" stroke="#1d1b3a" stroke-width="8"/>
+    <circle cx="-13" cy="-84" r="6" fill="#1d1b3a"/>
+    <circle cx="13" cy="-84" r="6" fill="#1d1b3a"/>
+    <path d="M-14 -60 Q0 -46 14 -60" fill="none" stroke="#1d1b3a" stroke-width="6" stroke-linecap="round"/>
+    <path d="M-46 -118 Q0 -168 46 -118 L36 -100 H-36 Z" fill="#fff" stroke="#1d1b3a" stroke-width="8" stroke-linejoin="round"/>
+    <rect x="-50" y="-34" width="100" height="120" rx="28" fill="#fff" stroke="#1d1b3a" stroke-width="8"/>
+    <rect x="-28" y="-8" width="56" height="70" rx="10" fill="#ff5a5f" stroke="#1d1b3a" stroke-width="6"/>
+  </g>
+  <g transform="translate(980 500)">
+    <circle cx="0" cy="-78" r="40" fill="#c9844a" stroke="#1d1b3a" stroke-width="8"/>
+    <circle cx="-13" cy="-84" r="6" fill="#1d1b3a"/>
+    <circle cx="13" cy="-84" r="6" fill="#1d1b3a"/>
+    <path d="M-14 -60 Q0 -46 14 -60" fill="none" stroke="#1d1b3a" stroke-width="6" stroke-linecap="round"/>
+    <path d="M-46 -118 Q0 -168 46 -118 L36 -100 H-36 Z" fill="#fff" stroke="#1d1b3a" stroke-width="8" stroke-linejoin="round"/>
+    <rect x="-50" y="-34" width="100" height="120" rx="28" fill="#fff" stroke="#1d1b3a" stroke-width="8"/>
+    <rect x="-28" y="-8" width="56" height="70" rx="10" fill="#2ec4ff" stroke="#1d1b3a" stroke-width="6"/>
+  </g>
+  <g transform="translate(640 545)">
+    <ellipse cx="0" cy="48" rx="120" ry="22" fill="#1d1b3a" opacity="0.18"/>
+    <rect x="-92" y="-28" width="184" height="78" rx="18" fill="#d9dde8" stroke="#1d1b3a" stroke-width="8"/>
+    <ellipse cx="0" cy="-28" rx="92" ry="24" fill="#f4f6fb" stroke="#1d1b3a" stroke-width="8"/>
+    <path d="M-40 -70 Q-28 -108 -8 -78" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round"/>
+    <path d="M8 -74 Q24 -118 42 -80" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round"/>
+    <circle cx="-28" cy="-36" r="10" fill="#5fe08a" stroke="#1d1b3a" stroke-width="4"/>
+    <circle cx="18" cy="-40" r="12" fill="#ff5a5f" stroke="#1d1b3a" stroke-width="4"/>
+  </g>
+  <text x="640" y="168" text-anchor="middle" font-family="Liberation Sans, Arial, sans-serif" font-size="108" font-weight="900" fill="#ff5a5f" stroke="#1d1b3a" stroke-width="16" paint-order="stroke">CUCINA</text>
+  <text x="640" y="292" text-anchor="middle" font-family="Liberation Sans, Arial, sans-serif" font-size="92" font-weight="900" fill="#7b4fd6" stroke="#1d1b3a" stroke-width="16" paint-order="stroke">NEL CAOS</text>
+</svg>

@@ -1,0 +1,25 @@
+{
+  "name": "sala-giochi",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build:corsa-pazza": "npm --prefix games/corsa-pazza ci && npm --prefix games/corsa-pazza test && npm --prefix games/corsa-pazza run build && rm -rf public/corsa-pazza && mkdir -p public/corsa-pazza && cp -R games/corsa-pazza/dist/. public/corsa-pazza/",
+    "build:bombe": "npm --prefix games/bombe ci && npm --prefix games/bombe test && npm --prefix games/bombe run build && rm -rf public/bombe && mkdir -p public/bombe && cp -R games/bombe/dist/. public/bombe/",
+    "build:disegna": "npm --prefix games/disegna ci && npm --prefix games/disegna test && npm --prefix games/disegna run build && rm -rf public/disegna && mkdir -p public/disegna && cp -R games/disegna/dist/. public/disegna/",
+    "build:torta": "npm --prefix games/torta ci && npm --prefix games/torta test && npm --prefix games/torta run build && rm -rf public/torta && mkdir -p public/torta && cp -R games/torta/dist/. public/torta/",
+    "build:sfide": "npm --prefix games/sfide ci && npm --prefix games/sfide test && npm --prefix games/sfide run build && rm -rf public/sfide && mkdir -p public/sfide && cp -R games/sfide/dist/. public/sfide/",
+    "build:cucina": "npm --prefix games/cucina ci && npm --prefix games/cucina test && npm --prefix games/cucina run build && rm -rf public/cucina && mkdir -p public/cucina && cp -R games/cucina/dist/. public/cucina/",
+    "build:pirati": "npm --prefix games/pirati install && npm --prefix games/pirati test && npm --prefix games/pirati run build && rm -rf public/pirati && mkdir -p public/pirati && cp -R games/pirati/dist/. public/pirati/",
+    "build:castello": "npm --prefix games/castello install && npm --prefix games/castello test && npm --prefix games/castello run build && rm -rf public/castello && mkdir -p public/castello && cp -R games/castello/dist/. public/castello/",
+    "build:negozio": "npm --prefix games/negozio ci && npm --prefix games/negozio test && npm --prefix games/negozio run build && rm -rf public/negozio && mkdir -p public/negozio && cp -R games/negozio/dist/. public/negozio/",
+    "build:cordoli": "npm --prefix games/cordoli ci && npm --prefix games/cordoli test && npm --prefix games/cordoli run build && rm -rf public/cordoli && mkdir -p public/cordoli && cp -R games/cordoli/dist/. public/cordoli/",
+    "build": "npm run build:linea-di-fuoco && npm run build:corsa-pazza && npm run build:bombe && npm run build:disegna && npm run build:torta && npm run build:sfide && npm run build:cucina && npm run build:pirati && npm run build:castello && npm run build:negozio && npm run build:cordoli && vite build",
+    "preview": "vite preview",
+    "build:linea-di-fuoco": "npm --prefix linea-di-fuoco ci && npm --prefix linea-di-fuoco test && npm --prefix linea-di-fuoco run build && rm -rf public/linea-di-fuoco && mkdir -p public/linea-di-fuoco && cp -R linea-di-fuoco/dist/. public/linea-di-fuoco/"
+  },
+  "devDependencies": {
+    "vite": "^6.3.5"
+  }
+}

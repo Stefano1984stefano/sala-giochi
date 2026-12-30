@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#0b1020">
+  <meta name="description" content="Bombe di colore nel labirinto, da 2 a 4 giocatori, da telefono e computer.">
+  <title>Bombe nel Labirinto</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'><circle cx='5' cy='5' r='4.5' fill='%23ff5a5f'/></svg>">
+  <link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+  <div id="game" hidden>
+    <header><button id="mute" type="button">Audio sì</button><div id="scores"></div><button id="quit" type="button">Esci</button></header>
+    <div id="board"><canvas id="canvas"></canvas><div id="big"></div></div>
+    <div id="controls">
+      <div id="stick-zone"></div>
+      <div id="stick"><div id="knob"></div></div>
+      <div id="pad" aria-label="Croce direzionale"><i class="up">▲</i><i class="left">◀</i><i class="right">▶</i><i class="down">▼</i></div>
+      <button id="boom" type="button" hidden>💥</button>
+      <button id="bomb" type="button">BOMBA</button>
+    </div>
+    <div id="end" hidden>
+      <button id="again" type="button">Rivincita</button>
+      <button id="to-lobby" type="button" class="ghost">Sala d’attesa</button>
+    </div>
+  </div>
+
+  <main id="menu" class="panel">
+    <h1>Bombe <span>nel Labirinto</span></h1>
+    <p class="sub">Bombe di colore, da 2 a 4. Vince chi resta in piedi!</p>
+    <label>Il tuo nome <input id="name" maxlength="12" autocomplete="off" placeholder="Nome"></label>
+    <div id="colors" role="radiogroup" aria-label="Colore del robottino"></div>
+    <button id="create" type="button">Crea stanza</button>
+    <div class="row">
+      <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="CODICE" aria-label="Codice stanza">
+      <button id="join" type="button">Entra</button>
+    </div>
+    <label>Comandi sul telefono <select id="controls-kind"><option value="stick">Levetta</option><option value="cross">Croce</option></select></label>
+    <button id="solo" type="button" class="ghost">Gioca contro 3 robot</button>
+    <p id="error" role="alert"></p>
+    <p class="help">Computer: WASD o frecce, spazio per la bomba.<br>Telefono: levetta e pulsante BOMBA.</p>
+    <a href="../">← Sala Giochi</a>
+  </main>
+
+  <section id="lobby" class="panel" hidden>
+    <p class="sub">Codice stanza</p>
+    <div id="room-code"></div>
+    <div id="qr"></div>
+    <button id="share" type="button" class="ghost">Copia link di invito</button>
+    <ul id="players"></ul>
+    <label id="robots-box">Robot del gioco
+      <select id="robots"><option value="0">Nessuno</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select>
+    </label>
+    <label id="arena-box">Arena
+      <select id="arena"><option value="turno">Cambia a ogni round</option><option value="classica">Classica</option><option value="ghiaccio">Ghiaccio</option><option value="portali">Portali</option><option value="nastri">Nastri trasportatori</option></select>
+    </label>
+    <button id="start" type="button">Via!</button>
+    <p id="wait" class="sub">Aspetta che inizi la partita…</p>
+    <button id="leave" type="button" class="ghost">Esci</button>
+  </section>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
