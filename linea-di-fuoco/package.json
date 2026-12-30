@@ -1,0 +1,20 @@
+{
+  "name": "linea-di-fuoco",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Sparatutto in prima persona a squadre, nel browser.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 4173",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "test": "node --test tests/rules.test.js tests/render.test.js tests/multiplayer.test.js tests/nav.test.js tests/street.test.js tests/sounds.test.js tests/difesa.test.js"
+  },
+  "dependencies": {
+    "peerjs": "^1.5.5",
+    "three": "^0.172.0"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
+  }
+}

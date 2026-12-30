@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <title>Linea di Fuoco</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%231c1814'/><path d='M6 22 L16 6 L26 22 Z' fill='%23e0a24a'/></svg>" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+
+    <section id="menu" class="panel">
+      <div class="menu-card">
+        <p class="eyebrow">Sparatutto a squadre</p>
+        <p class="sala-link"><a id="link-sala" href="../">← Sala Giochi</a></p>
+        <h1>Linea di Fuoco</h1>
+        <p class="lead">Deathmatch a squadre 6 contro 6. Una vita, una serie di uccisioni, due mappe.</p>
+        <p id="menu-progress" class="progress-line"></p>
+        <label>Mappa <select id="sel-map"></select></label>
+        <div class="menu-actions">
+          <button id="btn-play" class="primary">Gioca</button>
+          <button id="btn-defense">Difendi la base</button>
+          <button id="btn-online">Gioca insieme</button>
+          <button id="btn-class">Crea una classe</button>
+          <button id="btn-settings">Impostazioni</button>
+        </div>
+        <p class="hint">PC: WASD, mouse, clic sinistro spara, clic destro mira, C o Z per abbassarsi, Maiusc per correre. Telefono: joystick a sinistra, trascina a destra per mirare.</p>
+      </div>
+    </section>
+
+    <section id="room-screen" class="panel hidden">
+      <div class="menu-card">
+        <h2>Gioca insieme</h2>
+
+        <div id="room-choose">
+          <label>Il tuo nome <input id="room-name" type="text" maxlength="12" autocomplete="off" spellcheck="false" /></label>
+          <div class="room-option">
+            <p class="hint">Uno crea la stanza e dice il codice agli altri.</p>
+            <button id="btn-room-create" class="primary">Crea stanza</button>
+          </div>
+          <div class="room-option">
+            <p class="hint">Gli altri scrivono qui il codice.</p>
+            <div class="room-join">
+              <input id="room-code" type="text" maxlength="8" placeholder="Codice" aria-label="Codice della stanza" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+              <button id="btn-room-join">Entra</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="room-inside" class="hidden">
+          <p class="hint">Codice della stanza</p>
+          <p id="room-big-code"></p>
+          <ul id="room-people"></ul>
+          <label id="room-map-row">Mappa <select id="room-map"></select></label>
+          <label id="room-play-row">Partita
+            <select id="room-play">
+              <option value="tdm">6 contro 6</option>
+              <option value="difesa">Difendi la base</option>
+            </select>
+          </label>
+          <label id="room-mode-row">Squadre
+            <select id="room-mode">
+              <option value="insieme">Tutti insieme contro i bot</option>
+              <option value="divisi">Uno contro l'altro, con i bot</option>
+            </select>
+          </label>
+          <p id="room-wait" class="hint"></p>
+        </div>
+
+        <p id="room-status" role="status"></p>
+        <div class="menu-actions">
+          <button id="btn-room-start" class="primary hidden">Inizia partita</button>
+          <button id="btn-room-class">Classe</button>
+          <button id="btn-room-back">Indietro</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="class-screen" class="panel hidden">
+      <div class="menu-card wide">
+        <h2>Crea una classe</h2>
+        <div id="class-presets" class="preset-row"></div>
+        <div class="class-grid">
+          <label>Arma primaria <select id="sel-primary"></select></label>
+          <label>Pistola <select id="sel-secondary"></select></label>
+          <label>Granata speciale <select id="sel-tactical"></select></label>
+          <label>Vantaggio 1 <select id="sel-tier1"></select></label>
+          <label>Vantaggio 2 <select id="sel-tier2"></select></label>
+          <label>Vantaggio 3 <select id="sel-tier3"></select></label>
+        </div>
+        <p class="hint">Granata a frammentazione sempre in dotazione. Il lanciarazzi arriva con il vantaggio del primo livello.</p>
+        <div class="menu-actions">
+          <button id="btn-class-save" class="primary">Salva e torna</button>
+          <button id="btn-class-back">Indietro</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="settings-screen" class="panel hidden">
+      <div class="menu-card">
+        <h2>Impostazioni</h2>
+        <label>Sensibilità mouse <input id="set-sens" type="range" min="0.3" max="2.4" step="0.05" /></label>
+        <label>Sensibilità tocco <input id="set-touch" type="range" min="0.3" max="2.4" step="0.05" /></label>
+        <label>Volume <input id="set-vol" type="range" min="0" max="1" step="0.05" /></label>
+        <label>Difficoltà
+          <select id="set-diff">
+            <option value="easy">Facile</option>
+            <option value="normal">Normale</option>
+            <option value="hard">Difficile</option>
+          </select>
+        </label>
+        <label class="check"><input id="set-invert" type="checkbox" /> Inverti asse verticale</label>
+        <div class="menu-actions">
+          <button id="btn-settings-back" class="primary">Salva e torna</button>
+          <button id="btn-settings-indietro">Indietro</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="hud" class="hidden">
+      <div id="hurt"></div>
+      <div id="flashbang"></div>
+      <canvas id="minimap" width="148" height="148"></canvas>
+      <div id="difesa-hud" class="hidden">
+        <span id="difesa-wave">Ondata 0/10</span>
+        <span id="difesa-left">Nemici 0</span>
+        <span id="difesa-timer"></span>
+        <i id="difesa-base"><b id="difesa-base-fill"></b></i>
+      </div>
+      <div id="scoreline">
+        <span id="score-blue">0</span>
+        <span id="timer">10:00</span>
+        <span id="score-red">0</span>
+      </div>
+      <div id="killfeed"></div>
+      <div id="streaks"></div>
+      <div id="crosshair"><i></i><b></b></div>
+      <div id="hitmarker"></div>
+      <div id="damage-arc"></div>
+      <div id="debug-stats" class="hidden"></div>
+      <div id="ammo">
+        <strong id="weapon-name">Tempesta</strong>
+        <span id="ammo-count">30 / 90</span>
+        <span id="nade-count">Frag 1 · Accecante 1</span>
+      </div>
+      <div id="healthbar"><i id="healthfill"></i></div>
+      <div id="center-msg"></div>
+      <div id="respawn" class="hidden"></div>
+      <button id="btn-pause-desk" class="desk-only">Indietro / Esci</button>
+
+      <div id="touch">
+        <div id="look-zone"></div>
+        <div id="stick"><div id="knob"></div></div>
+        <button id="btn-fire">Fuoco</button>
+        <button id="btn-ads">Mira</button>
+        <button id="btn-jump">Salto</button>
+        <button id="btn-crouch">Abbassa</button>
+        <button id="btn-reload">Ricarica</button>
+        <button id="btn-nade">Granata</button>
+        <button id="btn-tac">Speciale</button>
+        <button id="btn-swap">Arma</button>
+        <button id="btn-score">Tabellone</button>
+        <button id="btn-pause">Indietro / Esci</button>
+        <button id="btn-streak" class="hidden">Serie</button>
+      </div>
+    </div>
+
+    <div id="scoreboard" class="panel hidden">
+      <div class="menu-card wide">
+        <h2>Tabellone</h2>
+        <div id="scoreboard-body"></div>
+      </div>
+    </div>
+
+    <div id="airstrike" class="panel hidden">
+      <div class="menu-card">
+        <h2>Scegli il punto dell'attacco aereo</h2>
+        <canvas id="strike-map" width="280" height="280"></canvas>
+        <button id="btn-strike-cancel">Annulla</button>
+      </div>
+    </div>
+
+    <div id="pause-screen" class="panel hidden">
+      <div class="menu-card">
+        <h2>Uscire dalla partita?</h2>
+        <p class="hint">Torni al menu principale.</p>
+        <p id="pause-note" class="hint hidden">Si gioca insieme: la partita continua anche mentre leggi qui.</p>
+        <div class="menu-actions">
+          <button id="btn-resume" class="primary">Resta</button>
+          <button id="btn-quit">Esci</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="end-screen" class="panel hidden">
+      <div class="menu-card">
+        <h2 id="end-title">Fine partita</h2>
+        <p id="end-score"></p>
+        <p id="end-xp"></p>
+        <p id="end-level"></p>
+        <div class="menu-actions">
+          <button id="btn-again" class="primary">Gioca ancora</button>
+          <button id="btn-end-menu">Menu</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
