@@ -1,0 +1,486 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Palline nel cerchio</title>
+<meta name="claude:search" content="Gioco incrementale per telefono: palline rimbalzano dentro un cerchio e ogni rimbalzo dà soldi. Con i soldi si comprano potenziamenti e nuove palline. A 25 palline il cerchio si allarga e diventa un boss: ogni tanto colpisce le palline, che si possono rianimare con i soldi. Simile ai giochi idle o clicker.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+  /* Layout: soldi in alto, barra del boss, cerchio al centro, potenziamenti in lista sotto */
+  :root {
+    --bg: #0f1420;
+    --panel: #19202f;
+    --line: #2a3347;
+    --fg: #eef1f7;
+    --muted: #8d98b0;
+    --coin: #ffc933;
+    --ball: #5ee0c4;
+    --ring: #3b6cff;
+    --boss: #ff5d6c;
+    --disabled: #232b3c;
+    --font-display: "Space Grotesk", system-ui, sans-serif;
+    --font-body: "Inter", system-ui, sans-serif;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-body);
+    font-size: 15px;
+    padding-block: 12px 20px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    -webkit-tap-highlight-color: transparent;
+  }
+  main { max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .coins { font-family: var(--font-display); font-size: 2.2rem; font-weight: 700; color: var(--coin); font-variant-numeric: tabular-nums; line-height: 1; }
+  .coins small { font-size: 0.9rem; color: var(--muted); font-weight: 500; margin-left: 6px; }
+  .rate { color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; text-align: right; }
+  .boss { display: flex; flex-direction: column; gap: 6px; }
+  .boss[hidden] { display: none; }
+  .boss-top { display: flex; justify-content: space-between; gap: 10px; font-family: var(--font-display); font-size: 0.85rem; font-weight: 600; color: var(--boss); font-variant-numeric: tabular-nums; }
+  .boss-msg { color: var(--fg); min-height: 1.2em; }
+  .bar { height: 12px; background: var(--line); border-radius: 6px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 100%; background: var(--boss); transition: width 0.15s linear; }
+  .stage { width: 100%; aspect-ratio: 1; max-width: 100%; }
+  canvas { width: 100%; height: 100%; display: block; touch-action: manipulation; }
+  h2 { font-family: var(--font-display); font-size: 0.8rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; font-weight: 600; }
+  .list { display: flex; flex-direction: column; gap: 8px; }
+  button.up {
+    display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center;
+    width: 100%; text-align: left; font: inherit; color: var(--fg);
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    padding: 12px 14px; min-height: 56px; cursor: pointer;
+  }
+  button.up[hidden] { display: none; }
+  button.up:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  button.up:active:not(:disabled) { transform: scale(0.99); }
+  button.up .name { font-weight: 600; }
+  button.up .desc { grid-column: 1; color: var(--muted); font-size: 0.82rem; min-width: 0; }
+  button.up .cost { grid-row: 1 / span 2; grid-column: 2; font-family: var(--font-display); font-weight: 700; color: var(--coin); font-variant-numeric: tabular-nums; }
+  button.up:disabled { background: var(--disabled); cursor: default; }
+  button.up:disabled .name, button.up:disabled .cost { opacity: 0.55; }
+  button.up:not(:disabled) { border-color: var(--ring); }
+  .foot { display: flex; justify-content: space-between; color: var(--muted); font-size: 0.8rem; gap: 8px; }
+  .foot button { font: inherit; background: none; border: 0; color: var(--muted); text-decoration: underline; cursor: pointer; padding: 4px 0; }
+  .foot button.armed { color: #ff7a7a; }
+</style>
+
+<main>
+  <header>
+    <div class="coins"><span id="coins">0</span><small>soldi</small></div>
+    <div class="rate" id="rate"></div>
+  </header>
+
+  <div class="boss" id="bossWrap" hidden>
+    <div class="boss-top"><span id="bossLabel">BOSS</span></div>
+    <div class="bar"><i id="bossFill"></i></div>
+    <div class="boss-msg" id="bossMsg"></div>
+  </div>
+
+  <div class="stage"><canvas id="c" aria-label="Cerchio con palline che rimbalzano"></canvas></div>
+
+  <section>
+    <h2>Potenziamenti</h2>
+    <div class="list" id="ups"></div>
+  </section>
+
+  <div class="foot">
+    <span id="stats"></span>
+    <button id="reset" type="button">Ricomincia</button>
+  </div>
+</main>
+
+<script>
+(function () {
+  var KEY = "palline-nel-cerchio-v2";
+  var BOSS_AT = 25;          /* palline che fanno comparire il boss */
+  var CAP_BOSS = 50;         /* massimo di palline dopo l'allargamento */
+  var BOSS_HP = 5000;        /* vite del primo boss */
+  var BOSS_STEP = 15000;     /* vite in più a ogni boss sconfitto */
+  var BASE_SPEED = 0.8;      /* raggi al secondo, con velocità base */
+  var BALL_STEP = 0.05;
+  var BALL_HP = 10;          /* vite di ogni pallina */
+  var ATTACK_DMG = 5;        /* vite tolte da ogni pallina colpita */
+  var ATTACK_MAX = 10;       /* palline colpite per attacco */
+
+  var canvas = document.getElementById("c");
+  var ctx = canvas.getContext("2d");
+  var elCoins = document.getElementById("coins");
+  var elRate = document.getElementById("rate");
+  var elUps = document.getElementById("ups");
+  var elStats = document.getElementById("stats");
+  var elReset = document.getElementById("reset");
+  var elBossWrap = document.getElementById("bossWrap");
+  var elBossLabel = document.getElementById("bossLabel");
+  var elBossFill = document.getElementById("bossFill");
+  var elBossMsg = document.getElementById("bossMsg");
+
+  function freshState() {
+    return { coins: 0, total: 0, hits: 0, speedLv: 0, valueLv: 0, powerLv: 0, balls: 1,
+             defeats: 0, bossHp: 0, reviveCount: 0, reviveLv: 0, ballHp: null };
+  }
+  var state = freshState();
+  try {
+    var saved = JSON.parse(localStorage.getItem(KEY) || "null");
+    if (saved && typeof saved.coins === "number") state = Object.assign(freshState(), saved);
+  } catch (e) {}
+
+  function bossOn() { return state.balls >= BOSS_AT; }
+  function bossMax() { return BOSS_HP + BOSS_STEP * state.defeats; }
+  function ensureBoss() { if (bossOn() && !(state.bossHp > 0)) state.bossHp = bossMax(); }
+  function ballCap() { return state.balls >= BOSS_AT ? CAP_BOSS : BOSS_AT; }
+  function speedAt(lv) { return lv <= 5 ? Math.pow(1.25, lv) : Math.pow(1.25, 5) * Math.pow(1.05, lv - 5); }
+  function speedMul() { return speedAt(state.speedLv); }
+  function coinFor(lv) { return Math.min(30, lv <= 3 ? 1 + lv : 4 + 0.5 * (lv - 3)); }
+  function coinValue() { return coinFor(state.valueLv); }
+  function dmg() { return 1 + state.powerLv; }
+  function reviveAmt() { return 3 + state.reviveLv; }
+  function reviveCost() { return 5 + 30 * state.reviveCount; }
+  function fmtNum(n) { return String(n).replace(".", ","); }
+
+  var msgTimer = 0;
+  function announce(text) {
+    elBossMsg.textContent = text;
+    clearTimeout(msgTimer);
+    msgTimer = setTimeout(function () { elBossMsg.textContent = ""; }, 2800);
+  }
+
+  var defs = [
+    { id: "speed", name: "Palline più veloci",
+      desc: function () { return "Velocità x" + speedMul().toFixed(2) + " → x" + speedAt(state.speedLv + 1).toFixed(2); },
+      cost: function () { return state.speedLv < 3 ? 5 * (state.speedLv + 1) : 5 * (state.speedLv + 2); },
+      ok: function () { return state.speedLv < 40; },
+      buy: function () { state.speedLv++; } },
+    { id: "value", name: "Soldo più ricco",
+      desc: function () { return fmtNum(coinFor(state.valueLv)) + " → " + fmtNum(coinFor(state.valueLv + 1)) + " soldi per rimbalzo"; },
+      cost: function () { return state.valueLv < 3 ? 5 * (state.valueLv + 1) : 12 + 3 * state.valueLv; },
+      ok: function () { return coinFor(state.valueLv) < 30; },
+      buy: function () { state.valueLv++; } },
+    { id: "power", name: "Colpo più potente",
+      desc: function () { return "Danno al boss " + dmg() + " → " + (dmg() + 1) + " vite a colpo"; },
+      cost: function () { return state.powerLv < 3 ? 5 * (state.powerLv + 1) : 5 * (state.powerLv + 2); },
+      ok: function () { return state.powerLv < 9; },
+      buy: function () { state.powerLv++; } },
+    { id: "ball", name: "Nuova pallina",
+      desc: function () { return state.balls + " → " + (state.balls + 1) + " palline"; },
+      cost: function () { return state.balls <= 3 ? 5 * state.balls : 10 * (state.balls - 2) + 5; },
+      ok: function () { return state.balls < ballCap(); },
+      buy: function () {
+        state.balls++;
+        addBall();
+        ensureBoss();
+        if (state.balls === BOSS_AT) announce("Il cerchio si allarga: è il BOSS!");
+      } },
+    { id: "revive", name: "Rianima le palline",
+      desc: function () { return "Ogni pallina recupera " + reviveAmt() + " vite, anche se è morta"; },
+      cost: function () { return reviveCost(); },
+      ok: function () { return true; },
+      buy: function () {
+        state.reviveCount++;
+        balls.forEach(function (b) { b.hp = Math.min(BALL_HP, b.hp + reviveAmt()); });
+        announce("Palline rianimate: +" + reviveAmt() + " vite ciascuna");
+      } },
+    { id: "reviveUp", name: "Rianimazione più forte",
+      desc: function () { return "Recupero " + reviveAmt() + " → " + (reviveAmt() + 1) + " vite"; },
+      cost: function () { return state.reviveLv < 3 ? 5 * (state.reviveLv + 1) : 5 * (state.reviveLv + 2); },
+      ok: function () { return state.reviveLv < 7; },
+      buy: function () { state.reviveLv++; } }
+  ];
+  var bossOnly = { power: true, revive: true, reviveUp: true };
+
+  var btns = {};
+  defs.forEach(function (d) {
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "up"; b.id = "up-" + d.id;
+    b.innerHTML = '<span class="name"></span><span class="cost"></span><span class="desc"></span>';
+    b.addEventListener("click", function () { buy(d); });
+    elUps.appendChild(b);
+    btns[d.id] = b;
+  });
+
+  function buy(d) {
+    if (!d.ok()) return;
+    var c = d.cost();
+    if (state.coins < c) return;
+    state.coins -= c;
+    d.buy();
+    refresh(); save();
+  }
+
+  function fmt(n) {
+    n = Math.max(0, n);
+    if (n < 10000) return String(Math.floor(n));
+    if (n < 1e6) return (n / 1000).toFixed(1).replace(".", ",") + " k";
+    return (n / 1e6).toFixed(2).replace(".", ",") + " M";
+  }
+
+  function refresh() {
+    elCoins.textContent = fmt(state.coins);
+    defs.forEach(function (d) {
+      var b = btns[d.id];
+      var maxed = !d.ok();
+      b.hidden = !!bossOnly[d.id] && !bossOn();
+      b.querySelector(".name").textContent = d.name;
+      b.querySelector(".desc").textContent = maxed ? "Al massimo" : d.desc();
+      b.querySelector(".cost").textContent = maxed ? "—" : fmt(d.cost());
+      b.disabled = maxed || state.coins < d.cost();
+    });
+    var on = bossOn();
+    elBossWrap.hidden = !on;
+    if (on) {
+      var max = bossMax();
+      elBossLabel.textContent = "BOSS " + (state.defeats + 1) + " · " + fmt(state.bossHp) + " / " + fmt(max) + " vite";
+      elBossFill.style.width = Math.max(0, Math.min(100, state.bossHp / max * 100)) + "%";
+    }
+    elStats.textContent = "Rimbalzi: " + fmt(state.hits) + " · Boss sconfitti: " + state.defeats;
+  }
+
+  function save() {
+    try {
+      state.ballHp = (balls || []).map(function (b) { return b.hp; });
+      localStorage.setItem(KEY, JSON.stringify(state));
+    } catch (e) {}
+  }
+
+  /* Geometria */
+  var W = 0, cx = 0, cy = 0, dpr = 1, BR = 7;
+  var Rcur = 0; /* raggio del cerchio in px, animato */
+  function resize() {
+    var rect = canvas.getBoundingClientRect();
+    dpr = Math.min(window.devicePixelRatio || 1, 3);
+    W = rect.width;
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+    cx = W / 2; cy = W / 2;
+    BR = Math.max(5, W * 0.022);
+    Rcur = bossOn() ? W / 2 - 6 : W * 0.36;
+  }
+  window.addEventListener("resize", resize);
+
+  /* Palline: posizione in unità normalizzate (raggio del cerchio = 1) */
+  var balls = [];
+  function addBall() {
+    var a = Math.random() * Math.PI * 2;
+    var d = Math.random() * 0.5;
+    var v = Math.random() * Math.PI * 2;
+    balls.push({ x: Math.cos(a) * d, y: Math.sin(a) * d, vx: Math.cos(v), vy: Math.sin(v),
+                 flash: 0, hurt: 0, hp: BALL_HP, fall: 0, fv: 0 });
+  }
+  function resetBalls() {
+    balls = [];
+    for (var i = 0; i < state.balls; i++) addBall();
+    if (Array.isArray(state.ballHp) && state.ballHp.length === balls.length) {
+      balls.forEach(function (b, i) {
+        var v = Number(state.ballHp[i]);
+        b.hp = isNaN(v) ? BALL_HP : Math.max(0, Math.min(BALL_HP, v));
+      });
+    }
+  }
+
+  var pops = [];
+  var recent = [];
+  var ringFlash = 0;
+  var bossShake = 0;
+  var nextAttackAt = 0;
+
+  function pop(x, y, text, color) {
+    if (pops.length < 60) pops.push({ x: x, y: y, text: text, color: color, life: 1 });
+  }
+
+  function hit(b, nx, ny, now) {
+    var gain = coinValue();
+    state.coins += gain; state.total += gain; state.hits++;
+    b.flash = 1; ringFlash = Math.min(1, ringFlash + 0.35);
+    recent.push({ t: now, g: gain });
+    pop(cx + nx * Rcur, cy + ny * Rcur, "+" + fmtNum(gain), "#ffc933");
+
+    if (bossOn()) {
+      var d = dmg();
+      state.bossHp -= d;
+      bossShake = 1;
+      pop(cx + nx * Rcur * 0.8, cy + ny * Rcur * 0.8, "-" + d, "#ff5d6c");
+      if (state.bossHp <= 0) {
+        state.defeats++;
+        state.bossHp = bossMax();
+        announce("Boss sconfitto! Il prossimo ha " + fmt(bossMax()) + " vite.");
+        save();
+      }
+    }
+  }
+
+  /* Il boss colpisce a caso fino a dieci palline ancora vive */
+  function attack() {
+    var alive = balls.filter(function (b) { return b.hp > 0; });
+    for (var i = alive.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = alive[i]; alive[i] = alive[j]; alive[j] = t;
+    }
+    var targets = alive.slice(0, ATTACK_MAX);
+    targets.forEach(function (b) {
+      b.hp = Math.max(0, b.hp - ATTACK_DMG);
+      b.hurt = 1;
+      pop(cx + b.x * Rcur, cy + b.y * Rcur, "-" + ATTACK_DMG, "#ff5d6c");
+    });
+    if (targets.length) {
+      announce("Il boss colpisce " + targets.length + (targets.length === 1 ? " pallina!" : " palline!"));
+      bossShake = 1;
+    }
+    save();
+  }
+
+  var last = performance.now(), saveAt = 0, uiAt = 0;
+  function frame(now) {
+    var dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    var sp = BASE_SPEED * speedMul();
+
+    /* il cerchio si allarga o si restringe verso la dimensione giusta */
+    var target = bossOn() ? W / 2 - 6 : W * 0.36;
+    Rcur += (target - Rcur) * Math.min(1, dt * 2.5);
+    var rn = 1 - BR / Rcur;
+
+    /* attacchi del boss, a intervalli casuali */
+    if (bossOn()) {
+      if (!nextAttackAt) nextAttackAt = now + 8000;
+      if (now >= nextAttackAt) {
+        attack();
+        nextAttackAt = now + (6 + Math.random() * 6) * 1000;
+      }
+    } else {
+      nextAttackAt = 0;
+    }
+
+    balls.forEach(function (b) {
+      b.flash = Math.max(0, b.flash - dt * 4);
+      b.hurt = Math.max(0, b.hurt - dt * 2.5);
+      if (b.hp <= 0) { b.fv += dt * W * 1.5; b.fall += b.fv * dt; return; } /* palline morte: cadono in basso */
+      b.fall = 0; b.fv = 0;
+
+      var steps = Math.max(1, Math.ceil(sp * dt / BALL_STEP));
+      var sdt = dt / steps;
+      for (var s = 0; s < steps; s++) {
+        b.x += b.vx * sp * sdt;
+        b.y += b.vy * sp * sdt;
+        var d = Math.sqrt(b.x * b.x + b.y * b.y);
+        if (d >= rn) {
+          var nx = b.x / d, ny = b.y / d;
+          var dot = b.vx * nx + b.vy * ny;
+          if (dot > 0) {
+            b.vx -= 2 * dot * nx; b.vy -= 2 * dot * ny;
+            /* piccola deviazione casuale, così i giri non si ripetono uguali */
+            var j = (Math.random() - 0.5) * 0.18;
+            var cs = Math.cos(j), sn = Math.sin(j);
+            var tx = b.vx * cs - b.vy * sn, ty = b.vx * sn + b.vy * cs;
+            var m = Math.sqrt(tx * tx + ty * ty) || 1;
+            b.vx = tx / m; b.vy = ty / m;
+            hit(b, nx, ny, now);
+          }
+          b.x = nx * (rn - 0.001); b.y = ny * (rn - 0.001);
+        }
+      }
+    });
+    ringFlash = Math.max(0, ringFlash - dt * 3);
+    bossShake = Math.max(0, bossShake - dt * 5);
+
+    draw(now);
+
+    if (now - uiAt > 120) {
+      uiAt = now;
+      var cutoff = now - 3000, sum = 0;
+      while (recent.length && recent[0].t < cutoff) recent.shift();
+      recent.forEach(function (r) { sum += r.g; });
+      var alive = balls.filter(function (b) { return b.hp > 0; }).length;
+      elRate.textContent = fmt(sum / 3) + " soldi/s · " + alive + "/" + state.balls + " vive";
+      refresh();
+    }
+    if (now - saveAt > 4000) { saveAt = now; save(); }
+    requestAnimationFrame(frame);
+  }
+
+  function draw(now) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, W);
+
+    var boss = bossOn();
+    var shake = boss ? bossShake * 3 : 0;
+    var ox = cx + (Math.random() - 0.5) * shake, oy = cy + (Math.random() - 0.5) * shake;
+
+    /* cerchio */
+    ctx.beginPath();
+    ctx.arc(ox, oy, Rcur, 0, Math.PI * 2);
+    ctx.fillStyle = boss ? "#22141f" : "#141b2a";
+    ctx.fill();
+    if (boss) {
+      var pulse = 0.5 + 0.5 * Math.sin(now / 300);
+      ctx.lineWidth = 5 + pulse * 2 + bossShake * 3;
+      ctx.strokeStyle = mix("#ff5d6c", "#ffffff", bossShake * 0.5);
+    } else {
+      ctx.lineWidth = 3 + ringFlash * 3;
+      ctx.strokeStyle = ringFlash > 0.02 ? mix("#3b6cff", "#ffc933", ringFlash) : "#3b6cff";
+    }
+    ctx.stroke();
+
+    /* palline: teal piene, rosse quando sono ferite, grigie quando sono morte */
+    balls.forEach(function (b) {
+      var px = ox + b.x * Rcur, py = oy + b.y * Rcur + b.fall;
+      ctx.beginPath();
+      ctx.arc(px, py, BR + b.flash * 2, 0, Math.PI * 2);
+      if (b.hp <= 0) { ctx.fillStyle = "#05070c"; ctx.strokeStyle = "#4a5370"; ctx.lineWidth = 1.5; }
+      else if (b.flash > 0.05) ctx.fillStyle = mix("#5ee0c4", "#ffffff", b.flash);
+      else if (b.hurt > 0.05) ctx.fillStyle = mix("#ff5d6c", "#ffffff", b.hurt * 0.6);
+      else ctx.fillStyle = mix("#ff5d6c", "#5ee0c4", b.hp / BALL_HP);
+      ctx.fill();
+      if (b.hp <= 0) ctx.stroke();
+    });
+
+    /* numeri che salgono dal bordo */
+    ctx.font = "700 " + Math.round(Math.max(12, W * 0.04)) + "px 'Space Grotesk', system-ui, sans-serif";
+    ctx.textAlign = "center";
+    for (var i = pops.length - 1; i >= 0; i--) {
+      var p = pops[i];
+      p.life -= 0.035; p.y -= 0.6;
+      if (p.life <= 0) { pops.splice(i, 1); continue; }
+      ctx.globalAlpha = p.life;
+      ctx.fillStyle = p.color;
+      ctx.fillText(p.text, p.x, p.y);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function mix(a, b, t) {
+    var ca = parseInt(a.slice(1), 16), cb = parseInt(b.slice(1), 16);
+    var r = Math.round(((ca >> 16) & 255) * (1 - t) + ((cb >> 16) & 255) * t);
+    var g = Math.round(((ca >> 8) & 255) * (1 - t) + ((cb >> 8) & 255) * t);
+    var bl = Math.round((ca & 255) * (1 - t) + (cb & 255) * t);
+    return "rgb(" + r + "," + g + "," + bl + ")";
+  }
+
+  /* Ricomincia con conferma nella pagina */
+  var armed = false, armTimer = 0;
+  elReset.addEventListener("click", function () {
+    if (!armed) {
+      armed = true; elReset.classList.add("armed"); elReset.textContent = "Tocca ancora per cancellare tutto";
+      armTimer = setTimeout(disarm, 3500);
+      return;
+    }
+    clearTimeout(armTimer); disarm();
+    state = freshState();
+    ensureBoss();
+    resetBalls(); pops = []; recent = [];
+    nextAttackAt = 0;
+    Rcur = W * 0.36;
+    refresh(); save();
+  });
+  function disarm() { armed = false; elReset.classList.remove("armed"); elReset.textContent = "Ricomincia"; }
+
+  window.addEventListener("pagehide", save);
+  ensureBoss();
+  resetBalls();
+  resize(); refresh();
+  requestAnimationFrame(function (t) { last = t; frame(t); });
+})();
+</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap">
+
+</body></html>
