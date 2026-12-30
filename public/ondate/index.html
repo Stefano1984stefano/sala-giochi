@@ -318,8 +318,7 @@ brood2:{bpm:132,play(s,t,sd){const m=MUS.m,bar=Math.floor(s/16)%4,st=s%16,r=[38,
   if(st%4==2)mnote(r+24+(st==10?1:0),t,sd*.9,'square',.04,m);
   if([0,3,6,10].includes(st))kick(t,.7,m);if(st==4||st==12)mnoise(t,.15,.3,1500,m);mnoise(t,.03,st%2?.08:.04,9000,m);
   if(s%64==0)mnoise(t,1,.2,4000,m)}}};
-const TRK={a:new Audio('skin/track_a.mp3'),b:new Audio('skin/track_b.mp3')};
-TRK.a.loop=true;TRK.b.loop=true;
+const TRK={};
 for(const k in TRK)TRK[k].volume=.6*MUS.vol/100;
 function musSet(n){if(n===MUS.cur)return;MUS.cur=n;MUS.step=0;MUS.next=0;
  const w=n==='mp3a'?'a':n==='mp3b'?'b':null;MUS.w=w;
@@ -395,7 +394,7 @@ function bossShield(){const b=en.find(e=>e.boss&&e.shield==2);if(b&&spawnLeft<=0
 function dropShield(b){b.shield=0;if(b.bt==2){spawnLeft+=b.n2||0;spawnT=0}b.gT=0;b.gc=0;shake=1.4;SFX.boom();
  for(let i=0;i<40;i++){const a=Math.random()*6.28,s=100+Math.random()*250;parts.push({x:b.x,y:b.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,t:.8,c:'#8df'})}
  toast(b.bt==1?'La barriera è caduta! Ora puoi colpire il boss':'La barriera cade... il boss si risveglia!')}
-function wantTrack(){if(state!='play')return null;const b=en.find(e=>e.boss);if(!b){if(MUS.mp3&&MUS.bw===wave&&(en.length>0||spawnLeft>0))return MUS.cur;return 'normal'}if(b.bt==3)return 'brood2';if(b.bt==2){MUS.bw=wave;return b.shield?'mp3a':'mp3b'}return b.shield?'boss':'brood1'}
+function wantTrack(){if(state!='play')return null;const b=en.find(e=>e.boss);if(!b){if(MUS.bw===wave&&(en.length>0||spawnLeft>0))return MUS.cur;return 'normal'}if(b.bt==3)return 'brood2';if(b.bt==2){MUS.bw=wave;return b.shield?'boss':'brood1'}return b.shield?'boss':'brood1'}
 function openSettings(ing){volLbl();show('rstMain',!ing);show('rstConf',0);if(state=='play')pauseGame();show('pause',0);show('settings',1)}
 
 document.getElementById('rstBtn').onclick=()=>{show('rstMain',0);document.getElementById('rstConf').style.display='block'};
