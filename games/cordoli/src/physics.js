@@ -46,7 +46,26 @@ export const SURFACES = {
 // Sul bagnato: quanta presa resta su ogni fondo.
 const WET = { asfalto: 0.72, cordolo: 0.6, terra: 0.85, ghiaccio: 0.9, erba: 0.85, ghiaia: 0.9 };
 export const BANK = 1.3; // quanta presa in più danno le curve sopraelevate
-const gripOn = (T, surf, i, wet) => (wet ? WET[surf] : 1) * SURFACES[surf].grip * (surf === 'terra' ? T.dirt : 1) * (surf === 'asfalto' && at(i).bank ? BANK : 1);
+// Le gomme come in F1, quando ci sono le soste. `grip`: presa su strada asciutta, umida e allagata.
+export const TYRES = [null,
+  { id: 'soft', name: 'Soft', mark: 'S', color: '#ff3b4d', grip: [1.07, 0.82, 0.62], life: [0.6, 0.6] },
+  { id: 'medie', name: 'Medie', mark: 'M', color: '#ffd23f', grip: [1, 0.78, 0.6], life: [1, 1] },
+  { id: 'hard', name: 'Hard', mark: 'H', color: '#f4f4f8', grip: [0.95, 0.75, 0.58], life: [1.7, 1.7] },
+  { id: 'inter', name: 'Intermedie', mark: 'I', color: '#3ed37a', grip: [0.9, 0.9, 0.74], life: [0.5, 1] },
+  { id: 'wet', name: 'Full wet', mark: 'W', color: '#2e8bff', grip: [0.82, 0.84, 0.86], life: [0.4, 1] },
+];
+/** Le gomme adatte a quanta acqua c'è (0 asciutto, 1 allagato). */
+export const bestTyre = (water) => (water > 0.75 ? 5 : water > 0.3 ? 4 : 2);
+const tyreGrip = (tyre, water) => {
+  const [dry, damp, soaked] = TYRES[tyre].grip;
+  return water < 0.5 ? dry + (damp - dry) * water * 2 : damp + (soaked - damp) * (water * 2 - 1);
+};
+const tyreLife = (c) => (c.tyre ? TYRES[c.tyre].life[c.wet > 0.2 ? 1 : 0] : 1);
+function gripOn(T, surf, i, wet, tyre = 0) {
+  const water = Number(wet) || 0, paved = surf === 'asfalto' || surf === 'cordolo';
+  const rain = tyre && paved ? tyreGrip(tyre, water) * (surf === 'cordolo' ? 1 - 0.17 * water : 1) : 1 - (1 - WET[surf]) * water;
+  return rain * SURFACES[surf].grip * (surf === 'terra' ? T.dirt : 1) * (surf === 'asfalto' && at(i).bank ? BANK : 1);
+}
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -61,7 +80,7 @@ export const totalLength = (kind) => { const T = CARS[kind], R = T.trailer; retu
 export function makeCar(kind, slot) {
   return { kind, x: slot.x, y: slot.y, a: slot.a, vx: 0, vy: 0, w: 0, st: 0, i: slot.i, prog: slot.prog, slip: 0, surf: 'asfalto', hit: 0, z: 0,
     ta: slot.a, tw: 0, stress: 0, crash: 0, rolled: false, boost: 1, engine: 1,
-    bang: 0, dmg: false, hurt: 0, cap: 0, wet: false, out: 0, solo: false, aero: false, draft: 0, turbo: 0, charge: 0, gear: 1, stall: 0, drs: false, pits: false, fuel: 1, wear: 0, service: 0, served: false, lane: false };
+    bang: 0, dmg: false, hurt: 0, cap: 0, wet: false, out: 0, solo: false, aero: false, draft: 0, turbo: 0, charge: 0, gear: 1, stall: 0, drs: false, pits: false, fuel: 1, wear: 0, service: 0, served: false, lane: false, tyre: 0, next: 0 };
 }
 
 /** Il punto del gancio e il centro del rimorchio. */
@@ -104,7 +123,7 @@ export function stepCar(c, input, dt) {
   if (c.service > 0) {
     c.vx = c.vy = c.w = c.st = c.slip = 0;
     c.service = Math.max(0, c.service - dt);
-    if (!c.service) { c.fuel = 1; c.wear = 0; c.hurt = 0; }
+    if (!c.service) { c.fuel = 1; c.wear = 0; c.hurt = 0; if (c.pits) c.tyre = c.next || c.tyre; }
     return;
   }
   // Testacoda o ribaltamento: si striscia fino a fermarsi, poi si riparte dritti.
@@ -123,6 +142,7 @@ export function stepCar(c, input, dt) {
   if (input.t && c.charge) { c.charge = 0; c.turbo = TURBO; }
   c.turbo = Math.max(0, c.turbo - dt);
   c.stall = Math.max(0, c.stall - dt);
+  if (c.pits) c.next = input.k || bestTyre(Number(c.wet)); // le gomme che si monteranno al prossimo pit stop
   const push = 1 - limp(c) + DRAFT * c.draft + (c.drs ? DRS : 0) + (c.turbo > 0 ? 0.14 : 0); // scia, DRS e turbo: solo motore, non tenuta
   const want = clamp(input.s || 0, -1, 1);
   const rate = Math.abs(want) < Math.abs(c.st) || want * c.st < 0 ? 11 : 6.5;
@@ -142,7 +162,7 @@ export function stepCar(c, input, dt) {
   let vl = c.vx * rx + c.vy * ry;
 
   // Le gomme raddrizzano la velocità, ma solo fino alla loro presa massima.
-  const G = gripOn(T, c.surf, c.i, c.wet);
+  const G = gripOn(T, c.surf, c.i, c.wet, c.tyre);
   const grip = T.grip * G * c.boost * (1 - 0.32 * c.wear) * (input.b && vf > 60 ? 0.85 : 1);
   const need = vl * S.hold;
   vl -= clamp(need, -grip, grip) * dt;
@@ -191,7 +211,7 @@ function tow(c, T, vf, dt) {
   const hvx = c.vx + c.w * R.hitch * Math.sin(c.a), hvy = c.vy - c.w * R.hitch * Math.cos(c.a);
   const follow = (Math.cos(c.ta) * hvy - Math.sin(c.ta) * hvx) / R.axle;
   const speed = Math.abs(vf);
-  const limit = R.grip * gripOn(T, c.surf, c.i, c.wet) * c.boost;
+  const limit = R.grip * gripOn(T, c.surf, c.i, c.wet, c.tyre) * c.boost;
   const excess = Math.max(0, Math.abs(c.w) * speed - limit) / limit;
   const want = follow - Math.sign(c.w) * excess * R.sway;
   c.tw += (want - c.tw) * Math.min(1, dt * (excess ? 6 : 30));
@@ -208,13 +228,13 @@ function tow(c, T, vf, dt) {
 
 function wear(c, input, speed, dt) {
   const laps = (speed * dt) / (N * STEP);
-  c.wear = Math.min(1, c.wear + (laps / TYRE_LAPS) * (1 + c.slip * (c.surf === 'terra' ? 0.5 : 2)));
+  c.wear = Math.min(1, c.wear + (laps / (TYRE_LAPS * tyreLife(c))) * (1 + c.slip * (c.surf === 'terra' ? 0.5 : 2)));
   c.fuel = Math.max(0, c.fuel - (laps / FUEL_LAPS) * (input.g ? 1.08 : 0.45));
 }
 function pitStop(c) {
   if (!c.lane) { c.served = false; return; }
   const j = along(c.i);
-  if (!c.served && j >= PIT.stop + 5 && j <= PIT.stop + 19 && (c.fuel < 0.93 || c.wear > 0.07 || c.hurt > 0.05)) { c.service = PIT.time; c.served = true; }
+  if (!c.served && j >= PIT.stop + 5 && j <= PIT.stop + 19 && (c.fuel < 0.93 || c.wear > 0.07 || c.hurt > 0.05 || (c.pits && c.tyre !== c.next))) { c.service = PIT.time; c.served = true; }
 }
 
 /** Dove sta il mezzo: avanzamento, superficie e barriere. */
@@ -302,6 +322,14 @@ export const LEVELS = [
 ];
 
 /** Pilota automatico: segue la sua corsia e frena prima delle curve. */
+/** Gomme proprio sbagliate per il tempo che fa: conviene fermarsi. */
+export function badTyre(c) {
+  const water = Number(c.wet) || 0;
+  if (!c.tyre) return false;
+  if (c.tyre <= 3) return water > 0.45;
+  return c.tyre === 4 ? water < 0.15 || water > 0.85 : water < 0.45;
+}
+
 export function drive(c, others, level, dt) {
   const T = CARS[c.kind], L = LEVELS[level], R = T.trailer;
   const fx = Math.cos(c.a), fy = Math.sin(c.a);
@@ -311,7 +339,7 @@ export function drive(c, others, level, dt) {
   if (c.service > 0 || c.crash > 0) return { s: 0, g: 1, b: 0 };
   // Il robot decide prima del rettilineo se fermarsi.
   const j = along(c.i);
-  if ((c.pits || c.dmg) && !c.lastLap && j > PIT.from - 45 && j < PIT.from && (c.fuel < 0.34 || c.wear > 0.62 || c.hurt > 0.55)) m.pit = true;
+  if ((c.pits || c.dmg) && !c.lastLap && j > PIT.from - 45 && j < PIT.from && (c.fuel < 0.34 || c.wear > 0.62 || c.hurt > 0.55 || (c.pits && badTyre(c)))) m.pit = true;
   if (m.pit && (c.served || (j > PIT.stop + 19 && j < PIT.to + 20))) m.pit = false;
   let base = m.base ?? 0;
   if (L.line && !R) {
@@ -338,7 +366,7 @@ export function drive(c, others, level, dt) {
   for (let k = 0; k < 56; k++) {
     const p = at(c.i + k), bend = Math.abs(p.k);
     if (bend < 1 / 4000) continue;
-    const G = gripOn(T, p.ice ? 'ghiaccio' : p.dirt ? 'terra' : 'asfalto', c.i + k, c.wet);
+    const G = gripOn(T, p.ice ? 'ghiaccio' : p.dirt ? 'terra' : 'asfalto', c.i + k, c.wet, c.tyre);
     const side = Math.min(T.grip, R ? R.grip * 0.92 : Infinity) * G * c.boost * (1 - 0.32 * c.wear);
     const corner = Math.sqrt((side * L.corner) / bend);
     target = Math.min(target, Math.sqrt(corner ** 2 + 2 * T.brake * c.boost * Math.max(0.55, G) * (L.brake ?? 0.55) * Math.max(0, k * STEP - 50)));
@@ -355,7 +383,7 @@ export function drive(c, others, level, dt) {
   let max = 1;
   if (R && v > 190) {
     const authority = 1 / (1 + Math.max(0, v - 260) / T.heavy);
-    max = Math.min(1, (R.grip * gripOn(T, c.surf, c.i, c.wet) * c.boost * 1.05) / (v * T.turn * authority));
+    max = Math.min(1, (R.grip * gripOn(T, c.surf, c.i, c.wet, c.tyre) * c.boost * 1.05) / (v * T.turn * authority));
   }
   return { s: clamp(aim * 2.8, -max, max), g: v < target ? 1 : 0, b: v > target + 25 ? 1 : 0,
     t: c.charge && level && target === flat && Math.abs(aim) < 0.06 && v > T.vmax * 0.55 ? 1 : 0 };

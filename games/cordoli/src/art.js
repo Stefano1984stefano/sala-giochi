@@ -1,5 +1,5 @@
 // Le auto, disegnate dal codice: viste dall'alto, con il muso verso destra.
-import { CARS, trailerAt, totalLength } from './physics.js';
+import { CARS, trailerAt, totalLength, TYRES } from './physics.js';
 import { GARAGE } from './garage.js';
 
 export const PAINT = ['#ff4d5e', '#27b7ff', '#ffd23f', '#3ed37a', '#a970ff', '#ff9a3c'];
@@ -30,7 +30,7 @@ function number(g, x, n) {
 }
 
 /** Ruote: quelle davanti girano con lo sterzo. */
-export function wheels(g, kind, steer) {
+export function wheels(g, kind, steer, mix = 0) {
   const T = CARS[kind], open = T.open;
   if (T.id === 'trattore' || T.id === 'bilico') { truckWheels(g, T, steer); return; }
   if (T.id === 'kart') { // ruote grosse e scoperte
@@ -42,7 +42,7 @@ export function wheels(g, kind, steer) {
     for (const y of [-dy, dy]) {
       g.save(); g.translate(x, y); g.rotate(turn);
       box(g, -6 - big / 2, -3.5 - big / 4, 12 + big, 7 + big / 2, 2.5, '#22242e', '#0c0d12');
-      g.fillStyle = '#5b5f70'; g.fillRect(-3, -1, 6, 2);
+      g.fillStyle = TYRES[mix]?.color ?? '#5b5f70'; g.fillRect(-3.5, -1.2, 7, 2.4); // la fascia dice la mescola
       g.restore();
     }
   }
@@ -238,7 +238,7 @@ export function drawCar(g, c, num, { braking = false, steer = c.st ?? 0, time = 
   if (c.turbo > 0) for (const [len, fill] of [[26 + Math.sin(time * 60) * 6, '#ff8a1f'], [14 + Math.sin(time * 47) * 4, '#fff3a0']]) { // fiammata del turbo
     g.fillStyle = fill; g.beginPath(); g.moveTo(-T.len / 2, -5); g.lineTo(-T.len / 2 - len, 0); g.lineTo(-T.len / 2, 5); g.fill();
   }
-  wheels(g, c.kind, steer);
+  wheels(g, c.kind, steer, c.tyre);
   body(g, c.kind, color, num, look);
   if (braking) {
     g.fillStyle = 'rgba(255,43,59,.35)'; g.fillRect(-T.len / 2 - 6, -T.wid / 2 + 2, 9, 9); g.fillRect(-T.len / 2 - 6, T.wid / 2 - 11, 9, 9);

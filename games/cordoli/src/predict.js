@@ -31,7 +31,7 @@ export class Predictor {
     this.running = view.phase === 'gara' || view.phase === 'fine';
     const old = this.cars;
     this.lead = this.rest;
-    const cars = view.cars.map((c) => ({ ...c, input: { s: c.input[0], g: c.input[1], b: c.input[2], t: c.input[3], m: c.input[4] }, slip: 0, hit: 0, ox: 0, oy: 0, oa: 0 }));
+    const cars = view.cars.map((c) => ({ ...c, input: { s: c.input[0], g: c.input[1], b: c.input[2], t: c.input[3], m: c.input[4], k: c.input[5] }, slip: 0, hit: 0, ox: 0, oy: 0, oa: 0 }));
     // Quanto è vecchia questa fotografia: lo dice l'ultimo comando che l'arbitro ha ricevuto.
     const mine = view.cars[seat];
     const sent = mine && this.history.find((h) => h.n === mine.ack);

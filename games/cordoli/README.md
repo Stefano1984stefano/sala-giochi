@@ -1,4 +1,4 @@
-# Cordoli Roventi (1.15.0)
+# Cordoli Roventi (1.16.0)
 
 Gare viste dall'alto, da 1 a 5 giocatori, ognuno sul suo telefono o PC. Percorso: `/cordoli/`.
 
@@ -8,6 +8,7 @@ Gare viste dall'alto, da 1 a 5 giocatori, ognuno sul suo telefono o PC. Percorso
 - Tachimetro con lancetta e marcia. Cambio automatico o a mano (▲ ▼, oppure i tasti E e Q): ognuno sceglie il suo.
 - Partenza lampo: chi dà gas all'ultimo momento del semaforo scatta, chi lo dà troppo presto pattina.
 - DRS (sì/no, separato da scia e turbo): a meno di un secondo dall'auto davanti si va più veloci.
+- Con le soste ai box, gomme come in F1: soft (rosse), medie (gialle), hard (bianche), intermedie (verdi) e full wet (blu). Si sceglie in gara quali montare al prossimo pit stop. Meteo anche «variabile»: la pioggia va e viene durante la gara.
 - Sulla terra c'è meno presa: le auto derapano. La rally è quella che va meglio; F1 e F2 pattinano.
 - Roulotte e semirimorchio seguono il gancio: in curva tagliano all'interno. Troppo sterzo a tutta velocità su asfalto: ci si ribalta; troppo veloci sulla terra: testacoda. Dopo qualche secondo si riparte dritti.
 - Chi crea la gara sceglie pista, mezzo, giri (1, 3, 5, 10), soste ai box sì/no, quante auto del computer e bravura.
