@@ -109,13 +109,14 @@ function choiceHtml() {
       ${bots ? `<div class="opts"><span>Bravura</span>${LEVELS.map((l, n) => opt({ type: 'level', n }, l.name, view.level === n)).join('')}</div>` : ''}
       <button type="button" class="other more" data-a='{"local":"altro"}'>${more ? 'Meno opzioni ▲' : 'Altre opzioni ▼'}</button>
       ${more ? `${yes('qualify', '⏱ Qualifica', view.qualify)}${view.qualify ? '<p class="sub">Prima un giro contro il tempo: chi è più veloce parte davanti.</p>' : ''}
-      ${yes('aero', '💨 Scia e turbo', view.aero)}${view.aero ? '<p class="sub">Dietro a un\'altra auto vai più forte. Il turbo si usa una volta a giro: pulsante TURBO, o tasto T.</p>' : ''}
+      ${yes('aero', '💨 Scia', view.aero)}${view.aero ? '<p class="sub">Dietro a un\'altra auto vai più forte.</p>' : ''}
+      ${yes('nitro', '🚀 Turbo', view.nitro)}${view.nitro ? '<p class="sub">Una spinta una volta a giro: pulsante TURBO, o tasto T.</p>' : ''}
       ${yes('night', '🌙 Gara di notte', view.night)}${view.night ? '<p class="sub">Si vede bene solo dove arrivano i fari.</p>' : ''}
       ${yes('damage', '🔧 Danni', view.damage)}${view.damage ? '<p class="sub">Troppi colpi e l\'auto rallenta: per ripararla passa ai box, a sinistra sul rettilineo.</p>' : ''}
       ${yes('safety', '🚨 Safety car', view.safety)}${view.safety ? '<p class="sub">Dopo un incidente grosso tutti in fila dietro alla safety car, poi si riparte.</p>' : ''}
       ${yes('pits', '⛽ Soste ai box', view.pits)}${view.pits ? '<p class="sub">Gomme e benzina si consumano. Un pieno basta per circa 4 giri: la corsia dei box è a sinistra sul rettilineo.</p>' : ''}
       ${local}` : ''}`
-    : `<p class="sub">${view.elim ? 'Eliminazione' : `${view.teams ? 'A squadre · ' : ''}${view.laps} ${view.laps > 1 ? 'giri' : 'giro'}`} · ${METEO[view.meteo]}${view.qualify ? ' · con qualifica' : ''}${view.aero ? ' · scia e turbo' : ''}${view.night ? ' · di notte' : ''}${view.damage ? ' · danni' : ''}${view.safety ? ' · safety car' : ''} · ${view.pits ? 'con soste ai box' : 'senza soste'} · ${bots ? `${bots} auto del computer (${LEVELS[view.level].name})` : 'senza auto del computer'}</p>`;
+    : `<p class="sub">${view.elim ? 'Eliminazione' : `${view.teams ? 'A squadre · ' : ''}${view.laps} ${view.laps > 1 ? 'giri' : 'giro'}`} · ${METEO[view.meteo]}${view.qualify ? ' · con qualifica' : ''}${view.aero ? ' · scia' : ''}${view.nitro ? ' · turbo' : ''}${view.night ? ' · di notte' : ''}${view.damage ? ' · danni' : ''}${view.safety ? ' · safety car' : ''} · ${view.pits ? 'con soste ai box' : 'senza soste'} · ${bots ? `${bots} auto del computer (${LEVELS[view.level].name})` : 'senza auto del computer'}</p>`;
   return `<div class="card"><h2>${boss ? 'Prepara la gara' : cup ? '🏆 Campionato' : `${TRACKS[view.track].name} · ${car.name}`}</h2>
     ${boss ? `<div class="opts modes">${opt({ type: 'cup', n: 0 }, '🏁 Gara', !cup && !view.elim && !view.teams)}${opt({ type: 'cup', n: cup || CUPS[0] }, '🏆 Campionato', !!cup)}${opt({ type: 'elim' }, '❌ Eliminazione', view.elim)}${opt({ type: 'teams' }, '👥 Squadre', view.teams)}</div>` : ''}
     ${boss && cup ? `<div class="opts"><span>Gare del campionato</span>${CUPS.map((n) => opt({ type: 'cup', n, x: 1 }, n, cup === n)).join('')}</div>` : ''}
@@ -190,7 +191,7 @@ function refresh() {
   const driving = (phase === 'semaforo' || phase === 'gara') && !!view.cars[seat] && !view.cars[seat].out;
   pad.hidden = !driving;
   pad.classList.toggle('manual', !autoGas);
-  $('turbo').hidden = !view.aero; $('turbo').classList.toggle('empty', !view.cars[seat]?.charge);
+  $('turbo').hidden = !view.nitro; $('turbo').classList.toggle('empty', !view.cars[seat]?.charge);
   $('hud').hidden = !running;
   const racing = phase === 'semaforo' || phase === 'gara';
   $('gara').hidden = !(racing && app.isHost());

@@ -1,4 +1,4 @@
-# Cordoli Roventi (1.11.0)
+# Cordoli Roventi (1.12.0)
 
 Gare viste dall'alto, da 1 a 5 giocatori, ognuno sul suo telefono o PC. Percorso: `/cordoli/`.
 
@@ -13,7 +13,8 @@ Gare viste dall'alto, da 1 a 5 giocatori, ognuno sul suo telefono o PC. Percorso
 - Campionato (3, 5 o 7 gare): a ogni gara pista e mezzo a caso, uguali per tutti e senza ripetizioni; di partenza 1 giro per gara. Punti 10, 7, 5, 3, 1; a pari punti vince chi ha la somma più bassa dei distacchi dal primo (al massimo 60 s a gara; per chi non è ancora arrivato il distacco è stimato). Alla fine podio con la coppa.
 - Eliminazione: a ogni giro l'ultimo è fuori, vince chi resta (con 5 auto, 4 giri). Chi è fuori guarda il primo.
 - Qualifica (a scelta): prima un giro contro il tempo, tutti insieme ma trasparenti e senza urti; il tempo decide la griglia. Nel campionato si fa prima di ogni gara.
-- Scia e turbo (a scelta, di solito attivi): dietro a un'altra auto si va più forte; il turbo si usa una volta a giro.
+- Scia (a scelta, di solito attiva): dietro a un'altra auto si va più forte.
+- Turbo (a scelta, di solito attivo): una spinta una volta a giro.
 - Fantasma: nel giro si vede in trasparenza il proprio giro record su quella pista e con quel mezzo (si può spegnere).
 - Squadre: 2 contro 2 (chi crea la gara sceglie il compagno), si sommano i punti. In cinque contano i due migliori di ogni squadra.
 - Gara di notte (a scelta): si vede bene solo dove arrivano i fari.
