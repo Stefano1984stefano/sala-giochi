@@ -45,7 +45,7 @@ export const totalLength = (kind) => { const T = CARS[kind], R = T.trailer; retu
 export function makeCar(kind, slot) {
   return { kind, x: slot.x, y: slot.y, a: slot.a, vx: 0, vy: 0, w: 0, st: 0, i: slot.i, prog: slot.prog, slip: 0, surf: 'asfalto', hit: 0, z: 0,
     ta: slot.a, tw: 0, stress: 0, crash: 0, rolled: false, boost: 1,
-    wet: false, out: 0, pits: false, fuel: 1, wear: 0, service: 0, served: false, lane: false };
+    wet: false, out: 0, solo: false, aero: false, draft: 0, turbo: 0, charge: 0, pits: false, fuel: 1, wear: 0, service: 0, served: false, lane: false };
 }
 
 /** Il punto del gancio e il centro del rimorchio. */
@@ -55,6 +55,26 @@ export function trailerAt(c) {
   const hx = c.x - Math.cos(c.a) * R.hitch, hy = c.y - Math.sin(c.a) * R.hitch; // gancio dietro il centro
   const mid = R.kind === 'semi' ? R.len * 0.42 : R.len * 0.62;
   return { hx, hy, x: hx - Math.cos(c.ta) * mid, y: hy - Math.sin(c.ta) * mid, ax: hx - Math.cos(c.ta) * R.axle, ay: hy - Math.sin(c.ta) * R.axle };
+}
+
+export const TURBO = 1.6; // secondi di turbo, una volta a giro
+const DRAFT = 0.07; // quanto si va più forte in scia piena
+
+/** La scia: dietro a un'altra auto, vicini e allineati, si va più forte. */
+export function slipstream(cars, dt) {
+  for (const c of cars) {
+    let best = 0;
+    if (c.aero && !c.solo && !c.out && Math.hypot(c.vx, c.vy) > 200) {
+      const fx = Math.cos(c.a), fy = Math.sin(c.a);
+      for (const o of cars) {
+        if (o === c || o.out || o.z !== c.z) continue;
+        const dx = o.x - c.x, dy = o.y - c.y, front = dx * fx + dy * fy;
+        if (front < 40 || front > 360 || Math.abs(dy * fx - dx * fy) > 32 || Math.hypot(o.vx, o.vy) < 150) continue;
+        best = Math.max(best, Math.min(1, (360 - front) / 220));
+      }
+    }
+    c.draft += (best - c.draft) * Math.min(1, dt * 4);
+  }
 }
 
 export function stepCar(c, input, dt) {
@@ -80,6 +100,9 @@ export function stepCar(c, input, dt) {
     }
     return;
   }
+  if (input.t && c.charge && c.aero) { c.charge = 0; c.turbo = TURBO; }
+  c.turbo = Math.max(0, c.turbo - dt);
+  const push = 1 + DRAFT * c.draft + (c.turbo > 0 ? 0.14 : 0); // scia e turbo: solo motore, non tenuta
   const want = clamp(input.s || 0, -1, 1);
   const rate = Math.abs(want) < Math.abs(c.st) || want * c.st < 0 ? 11 : 6.5;
   c.st += clamp(want - c.st, -rate * dt, rate * dt);
@@ -106,14 +129,14 @@ export function stepCar(c, input, dt) {
   if (c.surf === 'terra' && Math.abs(vl) > 45) c.slip = Math.max(c.slip, 0.3); // di traverso nella polvere
   vf -= Math.sign(vf) * Math.min(Math.abs(vf), Math.abs(vl) * 0.35 * dt);
 
-  let top = T.vmax * (c.surf === 'terra' ? S.top * Math.min(1, 0.55 + T.dirt / 2) : S.top) * c.boost;
+  let top = T.vmax * (c.surf === 'terra' ? S.top * Math.min(1, 0.55 + T.dirt / 2) : S.top) * c.boost * push;
   if (c.lane) top = Math.min(top, PIT.limit);
   if (c.pits && c.fuel <= 0) top = Math.min(top, 190); // a secco: si arriva piano ai box
   if (input.b) {
     if (vf > 4) vf = Math.max(0, vf - T.brake * c.boost * Math.max(0.55, G) * dt);
     else vf = Math.max(-140, vf - 190 * dt); // retromarcia
   } else if (input.g && vf < top) {
-    vf += T.acc * c.boost * (0.45 + 0.55 * G) * Math.max(0, 1 - (vf / (T.vmax * c.boost)) ** 2) * dt;
+    vf += T.acc * (c.turbo > 0 ? 1.7 : 1) * c.boost * (0.45 + 0.55 * G) * Math.max(0, 1 - (vf / (T.vmax * c.boost * push)) ** 2) * dt;
   } else {
     vf -= Math.sign(vf) * Math.min(Math.abs(vf), 60 * dt);
   }
@@ -209,7 +232,7 @@ export function collide(cars) {
   for (let a = 0; a < cars.length; a++) {
     for (let b = a + 1; b < cars.length; b++) {
       const p = cars[a], q = cars[b];
-      if (p.out || q.out) continue;
+      if (p.out || q.out || p.solo || q.solo) continue;
       const gap = Math.abs(p.i - q.i);
       if (p.z !== q.z && Math.min(gap, N - gap) > 40) continue;
       const reach = 40 + totalLength(p.kind) + totalLength(q.kind);
@@ -261,7 +284,7 @@ export function drive(c, others, level, dt) {
   }
   let lane = m.pit && j > PIT.from - PIT.lead && j < PIT.to ? -(PIT.near + PIT.far) / 2 : base;
   for (const o of others) {
-    if (o === c || o.out || m.pit || o.z !== c.z) continue;
+    if (o === c || o.out || c.solo || m.pit || o.z !== c.z) continue;
     const dx = o.x - c.x, dy = o.y - c.y;
     const ahead = dx * fx + dy * fy, side = -dx * fy + dy * fx;
     if (ahead > 0 && ahead < 90 + totalLength(c.kind) && Math.abs(side) < 40) lane = offset(o.x, o.y, o.i) > 0 ? -50 : 50;
@@ -272,7 +295,8 @@ export function drive(c, others, level, dt) {
   const look = at(c.i + (70 + Math.max(0, v) * 0.26) / STEP);
   const aim = wrapAngle(Math.atan2(look.y + look.ny * m.lane - c.y, look.x + look.nx * m.lane - c.x) - c.a);
 
-  let target = T.vmax * L.top * c.boost;
+  const flat = T.vmax * L.top * c.boost * (c.turbo > 0 ? 1.12 : 1 + DRAFT * c.draft);
+  let target = flat;
   if (m.pit && j > PIT.from - 25 && j < PIT.to) target = Math.min(target, PIT.limit);
   for (let k = 0; k < 56; k++) {
     const p = at(c.i + k), bend = Math.abs(p.k);
@@ -296,5 +320,6 @@ export function drive(c, others, level, dt) {
     const authority = 1 / (1 + Math.max(0, v - 260) / T.heavy);
     max = Math.min(1, (R.grip * gripOn(T, c.surf, c.i, c.wet) * c.boost * 1.05) / (v * T.turn * authority));
   }
-  return { s: clamp(aim * 2.8, -max, max), g: v < target ? 1 : 0, b: v > target + 25 ? 1 : 0 };
+  return { s: clamp(aim * 2.8, -max, max), g: v < target ? 1 : 0, b: v > target + 25 ? 1 : 0,
+    t: c.charge && level && target === flat && Math.abs(aim) < 0.06 && v > T.vmax * 0.55 ? 1 : 0 };
 }

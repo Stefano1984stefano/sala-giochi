@@ -244,7 +244,7 @@ export class Renderer {
     c.width = c.height = Math.ceil((SIDE + 2) * this.res);
     const g = c.getContext('2d', { alpha: false });
     g.setTransform(this.res, 0, 0, this.res, -tx * SIDE * this.res, -ty * SIDE * this.res);
-    this.scenery(g, tx * SIDE, ty * SIDE, SIDE + 2);
+    this.scenery(g, tx * SIDE, ty * SIDE, SIDE + 4);
     this.tiles.set(key, c);
     return c;
   }
@@ -312,7 +312,7 @@ export class Renderer {
     }
   }
 
-  draw(cam, cars, { time = 0, lights = 0, me = -1, base = 1, rain = false } = {}) {
+  draw(cam, cars, { time = 0, lights = 0, me = -1, base = 1, rain = false, ghost = null } = {}) {
     const g = this.g, { width, height } = this.canvas;
     // La risoluzione dello sfondo segue la dimensione dello schermo, non lo zoom del momento.
     const res = Math.round(Math.max(0.15, base * 0.95) * 100) / 100;
@@ -332,7 +332,7 @@ export class Renderer {
     const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
     const seen = (x, y, m = 80) => x > x0 - m && x < x1 + m && y > y0 - m && y < y1 + m;
     for (let ty = Math.floor(y0 / SIDE); ty <= Math.floor(y1 / SIDE); ty++) {
-      for (let tx = Math.floor(x0 / SIDE); tx <= Math.floor(x1 / SIDE); tx++) g.drawImage(this.tile(tx, ty), tx * SIDE, ty * SIDE, SIDE + 2, SIDE + 2);
+      for (let tx = Math.floor(x0 / SIDE), tileSize = Math.ceil((SIDE + 2) * this.res) / this.res; tx <= Math.floor(x1 / SIDE); tx++) g.drawImage(this.tile(tx, ty), tx * SIDE, ty * SIDE, tileSize, tileSize);
     }
     // Un quadrotto in anticipo per fotogramma, così non si aspetta quando serve.
     ring: for (let ty = Math.floor(y0 / SIDE) - 1; ty <= Math.floor(y1 / SIDE) + 1; ty++) {
@@ -351,7 +351,10 @@ export class Renderer {
       if (c.z !== z || c.out) return;
       const d = { ...c, x: c.x + c.ox, y: c.y + c.oy, a: c.a + c.oa, ta: c.ta + c.oa };
       if (!seen(d.x, d.y, 200)) return;
+      g.globalAlpha = c.solo && k !== me ? 0.35 : 1; // in qualifica gli altri sono trasparenti
+      if (c.draft > 0.45) this.wind(g, d, time);
       drawCar(g, d, k + 1, { braking: !!c.input.b && (c.vx || c.vy) !== 0, time });
+      g.globalAlpha = 1;
       if (c.service > 0) this.crew(g, d.x, d.y, d.a, time);
     });
     skids(0);
@@ -364,6 +367,7 @@ export class Renderer {
     for (const p of this.puffs) {
       g.fillStyle = `rgba(${p.c},${p.t})`; g.beginPath(); g.arc(p.x, p.y, 6 + (0.6 - p.t) * 34, 0, 7); g.fill();
     }
+    if (ghost && seen(ghost.x, ghost.y)) { g.save(); g.globalAlpha = 0.38; drawCar(g, { ...ghost, ta: ghost.a, crash: 0, st: 0 }, '★'); g.restore(); }
     vehicles(0);
     if (art.bridge) { this.drawBridge(g); skids(1); }
     vehicles(1);
@@ -382,6 +386,14 @@ export class Renderer {
       g.fillStyle = PAINT[c.color]; g.fillText(text, 0, -30);
       g.restore();
     });
+  }
+
+  /** Righe d'aria ai lati di chi è in scia. */
+  wind(g, c, time) {
+    g.save(); g.translate(c.x, c.y); g.rotate(c.a);
+    g.strokeStyle = `rgba(255,255,255,${0.55 * c.draft})`; g.lineWidth = 2.5; g.lineCap = 'round';
+    for (let k = 0; k < 4; k++) { const x = 50 - ((time * 260 + k * 31) % 110), y = (k % 2 ? 1 : -1) * (19 + (k >> 1) * 5); g.beginPath(); g.moveTo(x, y); g.lineTo(x - 26, y); g.stroke(); }
+    g.restore();
   }
 
   /** Pioggia: cielo grigio e gocce, disegnate sullo schermo. */

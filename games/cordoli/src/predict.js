@@ -1,6 +1,6 @@
 // Ogni telefono fa girare la stessa fisica per non aspettare la rete:
 // la propria auto risponde subito e la posizione dell'arbitro corregge piano gli errori.
-import { stepCar, collide } from './physics.js';
+import { stepCar, collide, slipstream } from './physics.js';
 import { setTrack } from './track.js';
 import { DT } from './game.js';
 
@@ -29,7 +29,7 @@ export class Predictor {
     this.running = view.phase === 'gara' || view.phase === 'fine';
     const old = this.cars;
     this.lead = this.rest;
-    const cars = view.cars.map((c) => ({ ...c, input: { s: c.input[0], g: c.input[1], b: c.input[2] }, slip: 0, hit: 0, ox: 0, oy: 0, oa: 0 }));
+    const cars = view.cars.map((c) => ({ ...c, input: { s: c.input[0], g: c.input[1], b: c.input[2], t: c.input[3] }, slip: 0, hit: 0, ox: 0, oy: 0, oa: 0 }));
     // Quanto è vecchia questa fotografia: lo dice l'ultimo comando che l'arbitro ha ricevuto.
     const mine = view.cars[seat];
     const sent = mine && this.history.find((h) => h.n === mine.ack);
@@ -41,6 +41,7 @@ export class Predictor {
       const steps = Math.floor(ahead / DT);
       this.rest = ahead - steps * DT;
       for (let k = 0, t = time - ahead; k < steps; k++, t += DT) {
+        slipstream(cars, DT);
         for (const [i, c] of cars.entries()) {
           const input = (i === seat && !c.done && this.inputAt(t)) || c.input;
           stepCar(c, input, DT);
@@ -66,6 +67,7 @@ export class Predictor {
     this.rest = Math.min(0.1, this.rest + dt);
     while (this.rest >= DT) {
       this.rest -= DT;
+      slipstream(this.cars, DT);
       this.cars.forEach((c, i) => stepCar(c, i === this.seat && !c.done && mine ? mine : c.input, DT));
       collide(this.cars);
     }

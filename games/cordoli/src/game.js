@@ -1,7 +1,7 @@
 // La gara. La fa girare chi crea la stanza (l'arbitro).
 import { N, STEP, TRACKS, setTrack, gridSlot } from './track.js';
 import { MAX_PLAYERS } from './comune/protocol.js';
-import { CARS, LEVELS, makeCar, stepCar, collide, drive, totalLength } from './physics.js';
+import { CARS, LEVELS, makeCar, stepCar, collide, slipstream, drive, totalLength } from './physics.js';
 
 export const MAX_CARS = MAX_PLAYERS; // auto in pista, tra giocatori e computer
 export const DT = 1 / 120;
@@ -32,6 +32,10 @@ export class Game {
     this.over = false;
     this.race = 0;
     this.elim = false; // a ogni giro l'ultimo esce
+    this.qualify = false; // prima un giro contro il tempo, che decide la griglia
+    this.quali = false; // si sta correndo la qualifica
+    this.pole = null; // i posti in ordine di partenza, dopo la qualifica
+    this.aero = true; // scia e turbo
     this.meteo = 0; // 0 sole, 1 pioggia, 2 a caso
     this.rain = false;
     this.total = 0; // giri della gara in corso
@@ -62,7 +66,7 @@ export class Game {
     if (a.type === 'in') {
       const c = this.cars[seat];
       if (!c) return;
-      c.input = { s: clamp(a.s, -1, 1), g: a.g ? 1 : 0, b: a.b ? 1 : 0 };
+      c.input = { s: clamp(a.s, -1, 1), g: a.g ? 1 : 0, b: a.b ? 1 : 0, t: a.t ? 1 : 0 };
       c.ack = Math.max(0, Math.floor(Number(a.n) || 0));
       c.age = 0;
     } else if (seat !== 0) return;
@@ -77,15 +81,18 @@ export class Game {
       this.cups = a.n;
       this.elim = false;
     } else if (a.type === 'elim' && this.phase === 'scelta') { this.elim = true; this.cups = 0; }
+    else if (a.type === 'qualify' && this.phase === 'scelta') this.qualify = !!a.on;
+    else if (a.type === 'aero' && this.phase === 'scelta') this.aero = !!a.on;
     else if (a.type === 'meteo' && this.phase === 'scelta' && [0, 1, 2].includes(a.n)) this.meteo = a.n;
     else if (a.type === 'go' && this.phase === 'scelta') { if (this.cups) this.startCup(); else this.startRace(); }
+    else if (a.type === 'next' && this.phase === 'fine' && this.quali) this.startRace();
     else if (a.type === 'next' && this.phase === 'fine' && this.cup) {
       if (this.cup.done < this.cup.races.length) this.startRace(); else { this.leaveCup(); this.startCup(); }
     }
     // Anche a gara in corso: chi è collegato resta nella stanza.
     else if (a.type === 'restart' && this.phase !== 'scelta' && !(this.cup && this.phase === 'fine'))
       this.startRace();
-    else if (a.type === 'again' && this.phase !== 'scelta') { this.leaveCup(); this.phase = 'scelta'; this.cars = []; this.results = null; }
+    else if (a.type === 'again' && this.phase !== 'scelta') { this.leaveCup(); this.quali = false; this.pole = null; this.phase = 'scelta'; this.cars = []; this.results = null; }
   }
 
   grid() {
@@ -136,15 +143,18 @@ export class Game {
     if (this.cup) Object.assign(this, this.cup.races[this.cup.done]);
     setTrack(this.track);
     const list = this.grid();
-    this.knock = this.elim && list.length > 1;
-    this.total = this.knock ? list.length - 1 : this.laps;
-    this.rain = this.meteo === 1 || (this.meteo === 2 && Math.random() < 0.5);
+    this.quali = this.qualify && !this.pole && list.length > 1;
+    this.knock = this.elim && list.length > 1 && !this.quali;
+    this.total = this.quali ? 1 : this.knock ? list.length - 1 : this.laps;
+    if (!this.pole) this.rain = this.meteo === 1 || (this.meteo === 2 && Math.random() < 0.5);
     const gap = Math.max(4, Math.ceil((totalLength(this.kind) + 24) / STEP)); // i mezzi lunghi stanno più distanti
     const order = [...list].sort((a, b) => (this.players[a.seat] ? 1 : 0) - (this.players[b.seat] ? 1 : 0));
+    const place = (e) => { const k = this.pole.indexOf(e.seat); return k < 0 ? 99 : k; };
+    if (this.pole) order.sort((a, b) => place(a) - place(b));
     this.cars = list.map((e) => {
-      const k = order.indexOf(e);
+      const k = this.quali ? 0 : order.indexOf(e); // in qualifica partono tutti dallo stesso punto, senza toccarsi
       const c = makeCar(e.kind, gridSlot(k, gap));
-      return Object.assign(c, { pits: this.pits, lastLap: this.total === 1, wet: this.rain, color: e.color, name: e.name, input: { s: 0, g: 0, b: 0 }, ack: 0, age: 0, done: 0, lap: 0, lapStart: 0, mark: -Infinity, times: new Map(), last: 0, best: 0, bot: { base: [-28, 28, 0, 14, -14][e.seat], lane: 0, stuck: 0, back: 0 } });
+      return Object.assign(c, { pits: this.pits, lastLap: this.total === 1, wet: this.rain, solo: this.quali, aero: this.aero, charge: this.aero ? 1 : 0, color: e.color, name: e.name, input: { s: 0, g: 0, b: 0 }, ack: 0, age: 0, done: 0, lap: 0, lapStart: 0, mark: -Infinity, times: new Map(), last: 0, best: 0, bot: { base: [-28, 28, 0, 14, -14][e.seat], lane: 0, stuck: 0, back: 0 } });
     });
     this.race++; // gara nuova: tutti azzerano la loro previsione
     this.rest = 0;
@@ -171,6 +181,7 @@ export class Game {
 
   tick() {
     this.clock += DT;
+    slipstream(this.cars, DT);
     for (const [i, c] of this.cars.entries()) {
       c.age += DT;
       if (c.out) continue;
@@ -209,6 +220,7 @@ export class Game {
     if (lap <= c.lap || c.done) return;
     c.lap = lap;
     c.lastLap = lap >= this.total - 1;
+    c.charge = this.aero ? 1 : 0; // un turbo nuovo a ogni giro
     c.last = this.clock - c.lapStart;
     c.lapStart = this.clock;
     if (!c.best || c.last < c.best) c.best = c.last;
@@ -245,7 +257,8 @@ export class Game {
     const goal = this.total * N, time = (c) => c.done || Math.max(this.clock, (this.clock * goal) / Math.max(1, c.prog));
     const order = this.ranking(), first = time(this.cars[order[0]]);
     const gap = (i) => Math.round(Math.min(MAX_GAP, time(this.cars[i]) - first) * 10) / 10;
-    if (this.cup) {
+    this.pole = this.quali ? order : null;
+    if (this.cup && !this.quali) {
       order.forEach((i, k) => {
         const e = this.cup.table[i];
         e.points += POINTS[k]; e.gap = Math.round((e.gap + gap(i)) * 10) / 10; if (!k) e.wins++;
@@ -259,7 +272,7 @@ export class Game {
     const r = (v, d = 10) => Math.round(v * d) / d;
     const order = this.ranking(), gaps = this.gaps(order);
     return {
-      phase: this.phase, race: this.race, laps: this.phase === 'scelta' ? this.laps : this.total, elim: this.elim, knock: this.phase !== 'scelta' && this.knock, meteo: this.meteo, rain: this.phase !== 'scelta' && this.rain, kind: this.kind, track: this.track, level: this.level, bots: this.bots, pits: this.pits, countdown: this.phase === 'semaforo' ? Math.ceil(this.countdown) : 0,
+      phase: this.phase, race: this.race, laps: this.phase === 'scelta' ? this.laps : this.total, elim: this.elim, knock: this.phase !== 'scelta' && this.knock, meteo: this.meteo, qualify: this.qualify, quali: this.phase !== 'scelta' && this.quali, aero: this.aero, rain: this.phase !== 'scelta' && this.rain, kind: this.kind, track: this.track, level: this.level, bots: this.bots, pits: this.pits, countdown: this.phase === 'semaforo' ? Math.ceil(this.countdown) : 0,
       cups: this.cups,
       cup: this.cup && {
         races: this.cup.races.length, done: this.cup.done,
@@ -272,8 +285,8 @@ export class Game {
       cars: this.cars.map((c, i) => ({
         kind: c.kind, color: c.color, name: c.name, gap: gaps[i] && (gaps[i].laps ? gaps[i] : { s: r(gaps[i].s, 10) }), auto: !this.human(i),
         x: r(c.x), y: r(c.y), a: r(c.a, 1000), vx: r(c.vx), vy: r(c.vy), w: r(c.w, 100), st: r(c.st, 100), i: c.i, prog: c.prog, surf: c.surf, z: c.z, ta: r(c.ta, 1000), tw: r(c.tw, 100), stress: r(c.stress, 100), crash: r(c.crash, 100), rolled: c.rolled, boost: c.boost,
-        wet: c.wet, out: c.out, pits: c.pits, fuel: r(c.fuel, 1000), wear: r(c.wear, 1000), service: r(c.service, 100), served: c.served, lane: c.lane,
-        input: [r(c.input.s, 100), c.input.g, c.input.b], ack: c.ack, age: r(c.age, 1000),
+        wet: c.wet, out: c.out, solo: c.solo, aero: c.aero, draft: r(c.draft, 100), turbo: r(c.turbo, 100), charge: c.charge, pits: c.pits, fuel: r(c.fuel, 1000), wear: r(c.wear, 1000), service: r(c.service, 100), served: c.served, lane: c.lane,
+        input: [r(c.input.s, 100), c.input.g, c.input.b, c.input.t ? 1 : 0], ack: c.ack, age: r(c.age, 1000),
         done: r(c.done, 100), lap: c.lap, lapStart: r(c.lapStart, 100), last: r(c.last, 100), best: r(c.best, 100),
       })),
     };

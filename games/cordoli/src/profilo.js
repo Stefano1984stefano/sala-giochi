@@ -35,10 +35,30 @@ export function saveLap(name, track, kind, time, s = store()) {
   return true;
 }
 
+// Il fantasma: dov'era l'auto ogni decimo di secondo nel giro record, [x, y, direzione × 100].
+const ghostKey = (name, track, kind) => `cordoli-fantasma:${String(name).trim().toLowerCase()}:${track}-${kind}`;
+export function saveGhost(name, track, kind, tape, s = store()) {
+  try { s.setItem(ghostKey(name, track, kind), JSON.stringify(tape.flat())); } catch { /* memoria piena: si corre senza */ }
+}
+export function loadGhost(name, track, kind, s = store()) {
+  try {
+    const flat = JSON.parse(s.getItem(ghostKey(name, track, kind)));
+    return Array.isArray(flat) && flat.length > 30 ? flat : null;
+  } catch { return null; }
+}
+/** Posizione del fantasma a `t` secondi dall'inizio del giro; null quando ha finito. */
+export function ghostAt(flat, t) {
+  const k = Math.floor(t * 10), f = t * 10 - k;
+  if (!flat || k < 0 || (k + 2) * 3 > flat.length) return null;
+  const [x, y, a, X, Y, A] = flat.slice(k * 3, k * 3 + 6);
+  const turn = Math.atan2(Math.sin((A - a) / 100), Math.cos((A - a) / 100));
+  return { x: x + (X - x) * f, y: y + (Y - y) * f, a: a / 100 + turn * f };
+}
+
 /** Gara finita: `view` è quello che vede il pilota al posto `seat`. */
 export function saveRace(view, seat, today = new Date(), s = store()) {
   const me = view.players[seat], place = view.results?.findIndex((r) => r.i === seat) ?? -1;
-  if (!me || place < 0) return null;
+  if (!me || place < 0 || view.quali) return null;
   const p = loadProfile(me.name, s), rivals = view.results.length > 1;
   p.gare++;
   if (rivals && place === 0) p.vittorie++;
