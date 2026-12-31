@@ -1,4 +1,4 @@
-# Cordoli Roventi (1.12.0)
+# Cordoli Roventi (1.13.0)
 
 Gare viste dall'alto, da 1 a 5 giocatori, ognuno sul suo telefono o PC. Percorso: `/cordoli/`.
 

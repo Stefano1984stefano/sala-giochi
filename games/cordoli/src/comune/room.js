@@ -1,7 +1,7 @@
 // Stanza generica. Chi la crea è l'arbitro e fa girare il gioco.
 // Il gioco espone: action(posto, msg), step(dt), view(posto), sync(posto), setOnline(posto, bool),
 // outbox: [{to: posto | null, msg}], over (boolean).
-import { COLORS, MAX_PLAYERS, cleanName } from './protocol.js';
+import { COLORS, MAX_PLAYERS, cleanName, packView, unpackView } from './protocol.js';
 
 export class Host {
   constructor({ id, name, color = 0, createGame, minPlayers = 2, onRoom = () => {}, onView = () => {}, onMessage = () => {} }) {
@@ -96,14 +96,18 @@ export class Host {
         if (i === 0) this.onMessage(msg); else this.conns.get(p.id)?.send(msg);
       });
     }
+    // La fotografia è la stessa per tutti: si prepara una volta sola.
+    const v = this.game.view(), text = JSON.stringify(v);
+    // In gara agli amici ne bastano venti al secondo (tra una e l'altra ogni telefono va avanti da sé).
+    const due = v.phase !== 'gara' || (this.frame = (this.frame ?? 0) + 1) % 3 !== 0;
+    let packed = null;
     this.players.forEach((p, i) => {
-      const v = this.game.view(i);
-      const text = JSON.stringify(v);
       if (this.sent.get(p.id) === text) return;
       if (i === 0) this.onView(v); else {
         const c = this.conns.get(p.id);
-        if (!c) return;
-        c.send({ type: 'view', v });
+        if (!c || !due) return;
+        // Se la linea è intasata questa si salta: ne arriva subito una più fresca.
+        if (c.send({ type: 'view', v: (packed ??= packView(v)) }) === false) return;
       }
       this.sent.set(p.id, text);
     });
@@ -115,7 +119,7 @@ export class Client {
     this.conn = conn;
     conn.onMessage((m) => {
       if (m.type === 'room') onRoom(m);
-      else if (m.type === 'view') onView(m.v);
+      else if (m.type === 'view') onView(unpackView(m.v));
       else if (m.type === 'refused') onRefused(m.reason);
       else if (m.type !== 'beat') onMessage(m);
     });

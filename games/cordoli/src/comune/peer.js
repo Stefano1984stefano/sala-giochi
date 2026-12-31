@@ -48,6 +48,8 @@ function wrap(dc) {
   return {
     send: (m) => {
       if (closed || !dc.open) return;
+      // Le fotografie vecchie non si accodano: con la linea piena si saltano.
+      if (m?.type === 'view' && dc.dataChannel?.bufferedAmount > 8000) return false;
       const text = JSON.stringify(m);
       if (text.length <= 12000) return dc.send(m);
       for (let i = 0; i < text.length; i += 12000) {
