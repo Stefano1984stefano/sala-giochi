@@ -209,6 +209,67 @@ describe('campionato', () => {
   });
 });
 
+describe('eliminazione', () => {
+  const drivers = (g) => g.players.forEach((_, i) => { if (g.cars[i]) g.cars[i].input = drive(g.cars[i], g.cars, 2, 1 / 60); });
+  it('a ogni giro esce l’ultimo, finché ne resta uno', () => {
+    const g = new Game(people(5)), out = [];
+    g.action(0, { type: 'elim' });
+    g.action(0, { type: 'go' });
+    run(g, 200, () => {
+      drivers(g);
+      for (const { msg } of g.outbox.splice(0)) if (msg.type === 'out') { out.push(msg.seat); expect(g.cars[msg.seat].lap).toBeLessThanOrEqual(out.length); }
+      return g.phase === 'fine';
+    });
+    expect(g.phase).toBe('fine');
+    expect(out).toHaveLength(4);
+    expect(g.results.map((r) => r.i).slice(1)).toEqual([...out].reverse());
+    expect(g.results.map((r) => r.out)).toEqual([0, 4, 3, 2, 1]);
+    expect([g.view().laps, g.view().knock]).toEqual([4, true]);
+  });
+  it('chi è fuori non si muove, non si tocca e la gara va avanti', () => {
+    const g = new Game(people(2));
+    g.action(0, { type: 'elim' });
+    g.action(0, { type: 'go' });
+    run(g, 40, () => { drivers(g); g.cars[1].input = { s: 0, g: 0, b: 0 }; return !!g.cars[1].out; });
+    expect(g.cars[1].out).toBe(1);
+    const x = g.cars[1].x;
+    run(g, 2, () => { drivers(g); g.cars[1].input = { s: 0, g: 1, b: 0 }; return false; });
+    expect([g.cars[1].x, g.phase]).toEqual([x, 'gara']);
+    expect(g.ranking().at(-1)).toBe(1);
+  });
+  it('due auto ferme non bloccano la gara: escono una per giro', () => {
+    const g = new Game(people(3));
+    g.action(0, { type: 'elim' });
+    g.action(0, { type: 'bots', n: 0 });
+    g.action(0, { type: 'go' });
+    run(g, 120, () => { drivers(g); for (const i of [1, 2]) g.cars[i].input = { s: 0, g: 0, b: 0 }; return g.phase === 'fine'; });
+    expect(g.results.map((r) => r.out)).toEqual([0, 2, 1]);
+  });
+  it('da soli senza computer è una gara normale; il campionato la spegne', () => {
+    const g = new Game(people(1));
+    g.action(0, { type: 'elim' });
+    g.action(0, { type: 'bots', n: 0 });
+    g.action(0, { type: 'go' });
+    expect([g.knock, g.total]).toEqual([false, 3]);
+    g.action(0, { type: 'again' });
+    g.action(0, { type: 'cup', n: 3 });
+    expect([g.elim, g.cups]).toEqual([false, 3]);
+  });
+});
+
+describe('pioggia', () => {
+  it('sul bagnato si tiene meno e si frena più lunghi', () => {
+    const go = (wet, input) => { const c = Object.assign(straight(1, 450), { wet }); for (let t = 0; t < 0.5; t += DT) stepCar(c, input, DT); return c; };
+    const speed = (c) => Math.hypot(c.vx, c.vy);
+    expect(speed(go(true, { b: 1 }))).toBeGreaterThan(speed(go(false, { b: 1 })) + 25);
+    expect(go(true, { s: 1, g: 1 }).slip).toBeGreaterThan(go(false, { s: 1, g: 1 }).slip);
+  });
+  it('il computer arriva in fondo anche sotto l’acqua, più piano', () => {
+    const lap = (meteo) => { const g = new Game(people(1)); g.action(0, { type: 'meteo', n: meteo }); g.action(0, { type: 'go' }); g.phase = 'gara'; g.cars[0].input = { g: 0 }; run(g, 150, () => g.cars.slice(1).every((c) => c.done)); expect(g.view().rain).toBe(meteo === 1); return Math.min(...g.cars.slice(1).map((c) => c.best)); };
+    expect(lap(1)).toBeGreaterThan(lap(0) * 1.05);
+  });
+});
+
 describe('ricominciare e cambiare gara', () => {
   const racing = () => {
     const g = new Game(people(3));

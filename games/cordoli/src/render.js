@@ -198,6 +198,11 @@ export class Renderer {
   /** Segni delle gomme, fumo e polvere. */
   effects(cars, dt) {
     cars.forEach((c, k) => {
+      if (c.out) {
+        if (this.last[k] !== 'out') for (let n = 0; n < 14; n++) this.puffs.push({ x: c.x + (Math.random() - 0.5) * 50, y: c.y + (Math.random() - 0.5) * 50, t: 0.6, c: '235,238,245' });
+        this.last[k] = 'out';
+        return;
+      }
       const T = CARS[c.kind];
       const x = c.x + c.ox, y = c.y + c.oy, a = c.a + c.oa;
       const speed = Math.hypot(c.vx, c.vy);
@@ -212,7 +217,9 @@ export class Renderer {
       this.last[k] = skid ? rear : null;
       if (c.crash > 0 && Math.random() < dt * 25) this.puffs.push({ x: x + (Math.random() - 0.5) * 60, y: y + (Math.random() - 0.5) * 60, t: 0.6, c: '90,92,105' });
       const dust = ((c.surf === 'erba' || c.surf === 'ghiaia') && speed > 80) || (c.surf === 'terra' && speed > 170);
-      if ((dust || c.slip > 0.45) && Math.random() < dt * 34) {
+      // Sul bagnato ogni auto alza una scia d'acqua.
+      if (c.wet && speed > 200 && Math.random() < dt * speed * 0.07) this.puffs.push({ x: rear[0][0] * 0.5 + rear[1][0] * 0.5 + (Math.random() - 0.5) * 22, y: rear[0][1] * 0.5 + rear[1][1] * 0.5 + (Math.random() - 0.5) * 22, t: 0.5, c: '205,222,240' });
+      else if ((dust || c.slip > 0.45) && Math.random() < dt * 34) {
         const p = rear[Math.random() < 0.5 ? 0 : 1];
         this.puffs.push({ x: p[0], y: p[1], t: 0.6, c: dust ? (c.surf === 'erba' && !art.earth ? '150,130,80' : '226,194,130') : '235,238,245' });
       }
@@ -305,7 +312,7 @@ export class Renderer {
     }
   }
 
-  draw(cam, cars, { time = 0, lights = 0, me = -1, base = 1 } = {}) {
+  draw(cam, cars, { time = 0, lights = 0, me = -1, base = 1, rain = false } = {}) {
     const g = this.g, { width, height } = this.canvas;
     // La risoluzione dello sfondo segue la dimensione dello schermo, non lo zoom del momento.
     const res = Math.round(Math.max(0.15, base * 0.95) * 100) / 100;
@@ -341,7 +348,7 @@ export class Renderer {
       }
     };
     const vehicles = (z) => cars.forEach((c, k) => {
-      if (c.z !== z) return;
+      if (c.z !== z || c.out) return;
       const d = { ...c, x: c.x + c.ox, y: c.y + c.oy, a: c.a + c.oa, ta: c.ta + c.oa };
       if (!seen(d.x, d.y, 200)) return;
       drawCar(g, d, k + 1, { braking: !!c.input.b && (c.vx || c.vy) !== 0, time });
@@ -362,11 +369,12 @@ export class Renderer {
     vehicles(1);
     if (art.tunnel) this.drawTunnel(g, seen);
     this.gantry(g, lights);
+    if (rain) { g.save(); this.drops(time); g.restore(); }
     for (const p of this.confetti) { g.fillStyle = p.c; g.fillRect(p.x, p.y, 8, 8); }
     // Nomi sopra le auto (dritti anche se la visuale gira).
     cars.forEach((c, k) => {
       const x = c.x + c.ox, y = c.y + c.oy;
-      if (!seen(x, y)) return;
+      if (c.out || !seen(x, y)) return;
       g.save(); g.translate(x, y); g.rotate(-cam.rot);
       const text = k === me ? '▼' : c.name;
       g.font = `900 ${k === me ? 20 : 16}px system-ui,sans-serif`; g.textAlign = 'center';
@@ -374,6 +382,20 @@ export class Renderer {
       g.fillStyle = PAINT[c.color]; g.fillText(text, 0, -30);
       g.restore();
     });
+  }
+
+  /** Pioggia: cielo grigio e gocce, disegnate sullo schermo. */
+  drops(time) {
+    const g = this.g, { width, height } = this.canvas, s = Math.max(width, height) / 900;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = 'rgba(28,38,66,.3)'; g.fillRect(0, 0, width, height);
+    g.strokeStyle = 'rgba(214,230,255,.42)'; g.lineWidth = 1.6 * s; g.lineCap = 'round';
+    g.beginPath();
+    for (let k = 0; k < 110; k++) {
+      const v = 1.5 + (k % 7) * 0.14, y = ((k * 0.377 + time * v) % 1.1) * height, x = (((k * 0.6180339) % 1) * 1.2 * width - y * 0.16);
+      g.moveTo(x, y); g.lineTo(x - 4 * s, y + 25 * s);
+    }
+    g.stroke();
   }
 
   /** La galleria: un tetto scuro semitrasparente, così le auto si intravedono. */
@@ -536,6 +558,7 @@ export class Renderer {
     g.drawImage(this.base, 0, 0);
     g.setTransform(s, 0, 0, s, 0, 0);
     cars.forEach((c, k) => {
+      if (c.out) return;
       g.fillStyle = PAINT[c.color]; g.strokeStyle = k === me ? '#000' : '#fff'; g.lineWidth = 40;
       g.beginPath(); g.arc(c.x, c.y, k === me ? 140 : 110, 0, 7); g.fill(); g.stroke();
     });

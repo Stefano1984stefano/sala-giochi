@@ -26,7 +26,7 @@ npm run build
 | Pirati all'arrembaggio | 1.0.1 | `games/pirati/` | `/pirati/` |
 | Castello stregato | 1.0.1 | `games/castello/` | `/castello/` |
 | Negozio di Carte | 1.0.2 | `games/negozio/` | `/negozio/` |
-| Cordoli Roventi | 1.6.0 | `games/cordoli/` | `/cordoli/` |
+| Cordoli Roventi | 1.7.0 | `games/cordoli/` | `/cordoli/` |
 
 Nascondino in casa non è incluso: non è più online.
 

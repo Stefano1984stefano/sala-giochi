@@ -216,6 +216,7 @@ export function flag(g, code, x, y, w) {
   if (code === 'mc') { g.fillStyle = '#ce1126'; g.fillRect(x, y, w, h / 2); }
   else if (code === 'jp') { g.fillStyle = '#bc002d'; g.beginPath(); g.arc(x + w / 2, y + h / 2, h * 0.3, 0, 7); g.fill(); }
   else if (code === 'nl') { g.fillStyle = '#ae1c28'; g.fillRect(x, y, w, h / 3); g.fillStyle = '#21468b'; g.fillRect(x, y + (h * 2) / 3, w, h / 3); }
+  else if (code === 'it') { g.fillStyle = '#009246'; g.fillRect(x, y, w / 3, h); g.fillStyle = '#ce2b37'; g.fillRect(x + (w * 2) / 3, y, w / 3, h); }
   else if (code === 'be') { ['#171a2b', '#fdda24', '#ef3340'].forEach((c, k) => { g.fillStyle = c; g.fillRect(x + (w * k) / 3, y, w / 3, h); }); }
   g.strokeStyle = '#171a2b'; g.lineWidth = Math.max(1, w / 24); g.strokeRect(x, y, w, h);
 }

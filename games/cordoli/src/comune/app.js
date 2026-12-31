@@ -22,6 +22,8 @@ export function startApp(game) {
 
   $('name').value = store('localStorage', 'sala-nome') ?? '';
   $('code').value = normalizeCode(new URLSearchParams(location.search).get('stanza'));
+  // Il nome si salva appena scritto: la volta dopo è già lì.
+  $('name').addEventListener('change', () => { if ($('name').value.trim()) store('localStorage', 'sala-nome', cleanName($('name').value)); });
   COLORS.forEach((c, i) => {
     const b = document.createElement('button');
     b.type = 'button'; b.style.background = c; b.setAttribute('role', 'radio');
