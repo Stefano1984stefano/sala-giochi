@@ -8,7 +8,7 @@ const ids = Object.keys(TRACKS);
 const kind = (id) => CARS.findIndex((c) => c.id === id);
 
 describe('le piste', () => {
-  it('sono sette, con Monaco, Suzuka, Zandvoort e Spa', () => expect(ids).toEqual(['autodromo', 'sterrato', 'ponte', 'monaco', 'suzuka', 'zandvoort', 'spa']));
+  it('sono otto, con Monaco, Suzuka, Zandvoort, Spa e Monza', () => expect(ids).toEqual(['autodromo', 'sterrato', 'ponte', 'monaco', 'suzuka', 'zandvoort', 'spa', 'monza']));
 
   it.each(ids)('%s: anello chiuso e tratti separati (tranne all’incrocio)', (id) => {
     setTrack(id);

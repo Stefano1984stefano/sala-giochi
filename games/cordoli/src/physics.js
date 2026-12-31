@@ -27,8 +27,10 @@ export const SURFACES = {
   erba: { grip: 0.52, top: 0.55, drag: 0.5, hold: 6 },
   ghiaia: { grip: 0.45, top: 0.36, drag: 1.3, hold: 6 },
 };
+// Sul bagnato: quanta presa resta su ogni fondo.
+const WET = { asfalto: 0.72, cordolo: 0.6, terra: 0.85, erba: 0.85, ghiaia: 0.9 };
 export const BANK = 1.3; // quanta presa in più danno le curve sopraelevate
-const gripOn = (T, surf, i) => SURFACES[surf].grip * (surf === 'terra' ? T.dirt : 1) * (surf === 'asfalto' && at(i).bank ? BANK : 1);
+const gripOn = (T, surf, i, wet) => (wet ? WET[surf] : 1) * SURFACES[surf].grip * (surf === 'terra' ? T.dirt : 1) * (surf === 'asfalto' && at(i).bank ? BANK : 1);
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -43,7 +45,7 @@ export const totalLength = (kind) => { const T = CARS[kind], R = T.trailer; retu
 export function makeCar(kind, slot) {
   return { kind, x: slot.x, y: slot.y, a: slot.a, vx: 0, vy: 0, w: 0, st: 0, i: slot.i, prog: slot.prog, slip: 0, surf: 'asfalto', hit: 0, z: 0,
     ta: slot.a, tw: 0, stress: 0, crash: 0, rolled: false, boost: 1,
-    pits: false, fuel: 1, wear: 0, service: 0, served: false, lane: false };
+    wet: false, out: 0, pits: false, fuel: 1, wear: 0, service: 0, served: false, lane: false };
 }
 
 /** Il punto del gancio e il centro del rimorchio. */
@@ -56,6 +58,7 @@ export function trailerAt(c) {
 }
 
 export function stepCar(c, input, dt) {
+  if (c.out) return; // eliminata: non è più in pista
   const T = CARS[c.kind], S = SURFACES[c.surf];
   // Ferma ai box: meccanici al lavoro.
   if (c.service > 0) {
@@ -95,7 +98,7 @@ export function stepCar(c, input, dt) {
   let vl = c.vx * rx + c.vy * ry;
 
   // Le gomme raddrizzano la velocità, ma solo fino alla loro presa massima.
-  const G = gripOn(T, c.surf, c.i);
+  const G = gripOn(T, c.surf, c.i, c.wet);
   const grip = T.grip * G * c.boost * (1 - 0.32 * c.wear) * (input.b && vf > 60 ? 0.85 : 1);
   const need = vl * S.hold;
   vl -= clamp(need, -grip, grip) * dt;
@@ -132,7 +135,7 @@ function tow(c, T, vf, dt) {
   const hvx = c.vx + c.w * R.hitch * Math.sin(c.a), hvy = c.vy - c.w * R.hitch * Math.cos(c.a);
   const follow = (Math.cos(c.ta) * hvy - Math.sin(c.ta) * hvx) / R.axle;
   const speed = Math.abs(vf);
-  const limit = R.grip * gripOn(T, c.surf, c.i) * c.boost;
+  const limit = R.grip * gripOn(T, c.surf, c.i, c.wet) * c.boost;
   const excess = Math.max(0, Math.abs(c.w) * speed - limit) / limit;
   const want = follow - Math.sign(c.w) * excess * R.sway;
   c.tw += (want - c.tw) * Math.min(1, dt * (excess ? 6 : 30));
@@ -206,6 +209,7 @@ export function collide(cars) {
   for (let a = 0; a < cars.length; a++) {
     for (let b = a + 1; b < cars.length; b++) {
       const p = cars[a], q = cars[b];
+      if (p.out || q.out) continue;
       const gap = Math.abs(p.i - q.i);
       if (p.z !== q.z && Math.min(gap, N - gap) > 40) continue;
       const reach = 40 + totalLength(p.kind) + totalLength(q.kind);
@@ -257,7 +261,7 @@ export function drive(c, others, level, dt) {
   }
   let lane = m.pit && j > PIT.from - PIT.lead && j < PIT.to ? -(PIT.near + PIT.far) / 2 : base;
   for (const o of others) {
-    if (o === c || m.pit || o.z !== c.z) continue;
+    if (o === c || o.out || m.pit || o.z !== c.z) continue;
     const dx = o.x - c.x, dy = o.y - c.y;
     const ahead = dx * fx + dy * fy, side = -dx * fy + dy * fx;
     if (ahead > 0 && ahead < 90 + totalLength(c.kind) && Math.abs(side) < 40) lane = offset(o.x, o.y, o.i) > 0 ? -50 : 50;
@@ -273,7 +277,7 @@ export function drive(c, others, level, dt) {
   for (let k = 0; k < 56; k++) {
     const p = at(c.i + k), bend = Math.abs(p.k);
     if (bend < 1 / 4000) continue;
-    const G = gripOn(T, p.dirt ? 'terra' : 'asfalto', c.i + k);
+    const G = gripOn(T, p.dirt ? 'terra' : 'asfalto', c.i + k, c.wet);
     const side = Math.min(T.grip, R ? R.grip * 0.92 : Infinity) * G * c.boost * (1 - 0.32 * c.wear);
     const corner = Math.sqrt((side * L.corner) / bend);
     target = Math.min(target, Math.sqrt(corner ** 2 + 2 * T.brake * c.boost * Math.max(0.55, G) * (L.brake ?? 0.55) * Math.max(0, k * STEP - 50)));
@@ -290,7 +294,7 @@ export function drive(c, others, level, dt) {
   let max = 1;
   if (R && v > 190) {
     const authority = 1 / (1 + Math.max(0, v - 260) / T.heavy);
-    max = Math.min(1, (R.grip * gripOn(T, c.surf, c.i) * c.boost * 1.05) / (v * T.turn * authority));
+    max = Math.min(1, (R.grip * gripOn(T, c.surf, c.i, c.wet) * c.boost * 1.05) / (v * T.turn * authority));
   }
   return { s: clamp(aim * 2.8, -max, max), g: v < target ? 1 : 0, b: v > target + 25 ? 1 : 0 };
 }
