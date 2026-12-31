@@ -22,6 +22,7 @@ export class Game {
     this.bots = MAX_CARS - 1; // quante auto del computer si vorrebbero: entrano nei posti liberi
     this.pits = false; // gomme e benzina, con soste ai box
     this.over = false;
+    this.race = 0;
     this.outbox = [];
     this.phase = 'scelta';
     this.cars = [];
@@ -58,7 +59,9 @@ export class Game {
     else if (a.type === 'bots' && this.phase === 'scelta' && Number.isInteger(a.n) && a.n >= 0 && a.n < MAX_CARS) this.bots = a.n;
     else if (a.type === 'level' && this.phase === 'scelta' && LEVELS[a.n]) this.level = a.n;
     else if (a.type === 'go' && this.phase === 'scelta') this.startRace();
-    else if (a.type === 'again' && this.phase === 'fine') { this.phase = 'scelta'; this.cars = []; this.results = null; }
+    // Anche a gara in corso: chi è collegato resta nella stanza.
+    else if (a.type === 'restart' && this.phase !== 'scelta') this.startRace();
+    else if (a.type === 'again' && this.phase !== 'scelta') { this.phase = 'scelta'; this.cars = []; this.results = null; }
   }
 
   grid() {
@@ -84,6 +87,8 @@ export class Game {
       const c = makeCar(e.kind, gridSlot(k, gap));
       return Object.assign(c, { pits: this.pits, lastLap: this.laps === 1, color: e.color, name: e.name, input: { s: 0, g: 0, b: 0 }, ack: 0, age: 0, done: 0, lap: 0, lapStart: 0, mark: -Infinity, times: new Map(), last: 0, best: 0, bot: { base: [-28, 28, 0, 14, -14][e.seat], lane: 0, stuck: 0, back: 0 } });
     });
+    this.race++; // gara nuova: tutti azzerano la loro previsione
+    this.rest = 0;
     this.phase = 'semaforo';
     this.countdown = LIGHTS;
     this.clock = 0;
@@ -167,7 +172,7 @@ export class Game {
     const r = (v, d = 10) => Math.round(v * d) / d;
     const order = this.ranking(), gaps = this.gaps(order);
     return {
-      phase: this.phase, laps: this.laps, kind: this.kind, track: this.track, level: this.level, bots: this.bots, pits: this.pits, countdown: this.phase === 'semaforo' ? Math.ceil(this.countdown) : 0,
+      phase: this.phase, race: this.race, laps: this.laps, kind: this.kind, track: this.track, level: this.level, bots: this.bots, pits: this.pits, countdown: this.phase === 'semaforo' ? Math.ceil(this.countdown) : 0,
       clock: r(this.clock, 100), players: this.players, results: this.results,
       grid: this.phase === 'scelta' ? this.grid() : null,
       order,

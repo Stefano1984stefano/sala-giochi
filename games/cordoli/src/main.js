@@ -19,6 +19,7 @@ const pref = {
 let autoGas = pref.get('gas', 'auto') === 'auto';
 let spin = pref.get('vista', 'fissa') === 'gira';
 let hostGame = null, quality = 1.5, slow = 0;
+let raceMenu = false; // il menu di chi ha creato la gara, a gara in corso
 let view = null, seat = -1, running = false, cam = null, lastBump = 0, lastSkid = 0;
 const now = () => performance.now() / 1000;
 
@@ -107,14 +108,24 @@ function resultsHtml() {
   const rows = view.results.map((r, k) => `<li style="border-color:${PAINT[r.color]}"><b>${['🥇', '🥈', '🥉', '4°', '5°'][k]}</b> ${esc(r.name)}<span>${r.time ? time(r.time) : 'non arrivato'}<small>${k && r.time && view.results[0].time ? `distacco ${(r.time - view.results[0].time).toFixed(1)} s · ` : ''}giro migliore ${time(r.best)}</small></span></li>`).join('');
   const record = +pref.get(`record-${view.track}-${view.kind}`, 0);
   return `<div class="card"><h2>🏁 Classifica</h2><ul class="res">${rows}</ul>${record ? `<p class="sub">Il tuo record sul giro (${TRACKS[view.track].name}, ${CARS[view.kind].name}): ${time(record)}</p>` : ''}
-    ${app.isHost() ? '<button type="button" class="go" data-a=\'{"type":"again"}\'>Rivincita</button>' : '<p class="sub">Aspetta la rivincita…</p>'}</div>`;
+    ${app.isHost() ? '<button type="button" class="go" data-a=\'{"type":"restart"}\'>Rivincita</button><button type="button" class="other" data-a=\'{"type":"again"}\'>Cambia gara</button>' : '<p class="sub">Aspetta la rivincita…</p>'}</div>`;
 }
+function raceMenuHtml() {
+  const friends = view.players.length > 1 ? '<p class="sub">Gli amici restano collegati.</p>' : '';
+  return `<div class="card menu"><h2>Gara</h2>${friends}
+    <button type="button" class="go" data-a='{"type":"restart"}'>Ricomincia la gara</button>
+    <button type="button" class="other" data-a='{"type":"again"}'>Cambia gara</button>
+    <button type="button" class="other" data-a='{"local":"chiudi"}'>Continua a correre</button></div>`;
+}
+$('gara').onclick = (e) => { raceMenu = !raceMenu; e.currentTarget.blur(); refresh(); };
 $('screen').addEventListener('click', (e) => {
   const b = e.target.closest('[data-a]');
   if (!b) return;
   sfx.tap();
   const a = JSON.parse(b.dataset.a);
-  if (a.local) { autoGas = a.v === 'auto'; pref.set('gas', a.v); refresh(); } else act(a);
+  raceMenu = false;
+  if (a.local === 'chiudi') refresh();
+  else if (a.local) { autoGas = a.v === 'auto'; pref.set('gas', a.v); refresh(); } else act(a);
 });
 
 function refresh() {
@@ -126,7 +137,10 @@ function refresh() {
   pad.hidden = !driving;
   pad.classList.toggle('manual', !autoGas);
   $('hud').hidden = !running;
-  panel(phase === 'scelta' ? choiceHtml() : phase === 'fine' && view.results ? resultsHtml() : '');
+  const racing = phase === 'semaforo' || phase === 'gara';
+  $('gara').hidden = !(racing && app.isHost());
+  if (!racing) raceMenu = false;
+  panel(phase === 'scelta' ? choiceHtml() : phase === 'fine' && view.results ? resultsHtml() : raceMenu ? raceMenuHtml() : '');
 }
 
 // ---- disegno ----
@@ -246,7 +260,7 @@ function frame(stamp) {
 requestAnimationFrame(frame);
 
 function reset() {
-  view = null; running = false; cam = null; sent = ''; keys.clear(); touch.clear();
+  view = null; running = false; raceMenu = false; $('gara').hidden = true; cam = null; sent = ''; keys.clear(); touch.clear();
   predictor.reset(); renderer.clear(); motor.stop(); panel(''); $('pad').hidden = true; $('hud').hidden = true;
 }
 const vistaLabel = () => { $('vista').textContent = spin ? 'Visuale: gira' : 'Visuale: fissa'; };
@@ -262,9 +276,9 @@ const app = startApp({
   onStart(_, me) { reset(); seat = me; fit(); },
   onStop() { reset(); hostGame = null; },
   onView(v) {
-    const was = view?.phase;
+    const was = view?.race;
     view = v;
-    if (v.phase === 'semaforo' && was !== 'semaforo') { keys.clear(); touch.clear(); paintPad(); renderer.clear(); predictor.reset(); cam = null; sent = ''; }
+    if (v.phase === 'semaforo' && was !== v.race) { keys.clear(); touch.clear(); paintPad(); renderer.clear(); predictor.reset(); cam = null; sent = ''; }
     if (v.cars.length && !app.isHost()) predictor.snapshot(v, seat, now()); else if (!v.cars.length) predictor.reset();
     refresh(); hud();
   },

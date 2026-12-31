@@ -48,3 +48,6 @@ button.go { position: sticky; bottom: -8px; z-index: 1; box-shadow: 0 -6px 14px 
 .card .stat { color: #ffd23f; } .card .sub b { font-size: inherit; }
 @media (orientation: landscape) and (max-height: 520px) { .cars:not(.tracks) { grid-template-columns: repeat(8, 1fr); } .cars.tracks { grid-column: 1 / -1; } .cars.tracks canvas { max-width: 90px; } }
 #gap { font-size: 15px; font-weight: 800; line-height: 1.3; } #gap small { display: inline; font-size: 11px; font-weight: 600; }
+button.other { background: #262e58; color: #fff; font-size: 18px; }
+.card.menu { width: min(100%, 340px); } .card.menu button.go { position: static; box-shadow: none; }
+.card.menu > *, .card > button.other { grid-column: 1 / -1; }

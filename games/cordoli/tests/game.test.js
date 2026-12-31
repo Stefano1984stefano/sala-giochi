@@ -134,6 +134,40 @@ describe('gara', () => {
   });
 });
 
+describe('ricominciare e cambiare gara', () => {
+  const racing = () => {
+    const g = new Game(people(3));
+    g.action(0, { type: 'laps', n: 1 });
+    g.action(0, { type: 'go' });
+    run(g, 6);
+    expect(g.phase).toBe('gara');
+    return g;
+  };
+  it('si ricomincia a gara in corso, con le stesse scelte e gli stessi giocatori', () => {
+    const g = racing(), race = g.view().race;
+    g.action(0, { type: 'restart' });
+    expect([g.phase, g.clock, g.laps, g.view().race]).toEqual(['semaforo', 0, 1, race + 1]);
+    expect(g.cars.map((c) => c.name).slice(0, 3)).toEqual(['G0', 'G1', 'G2']);
+    expect(g.cars.every((c) => c.lap === 0 && c.vx === 0)).toBe(true);
+    run(g, 5);
+    expect(g.phase).toBe('gara');
+  });
+  it('si torna alla scelta e si cambia pista, sempre con gli stessi giocatori', () => {
+    const g = racing();
+    g.action(0, { type: 'again' });
+    expect([g.phase, g.cars.length, g.players.length]).toEqual(['scelta', 0, 3]);
+    g.action(0, { type: 'track', id: 'spa' });
+    g.action(0, { type: 'go' });
+    expect([g.phase, g.view().track, g.cars.length]).toEqual(['semaforo', 'spa', 5]);
+  });
+  it('lo può fare solo chi ha creato la gara', () => {
+    const g = racing();
+    g.action(1, { type: 'restart' });
+    g.action(2, { type: 'again' });
+    expect([g.phase, g.race]).toEqual(['gara', 1]);
+  });
+});
+
 describe('classifica', () => {
   it('si può correre anche un giro solo', () => {
     const g = new Game(people(1));

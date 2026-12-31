@@ -1,4 +1,4 @@
-# Cordoli Roventi (1.4.1)
+# Cordoli Roventi (1.5.0)
 
 Gare viste dall'alto, da 1 a 5 giocatori, ognuno sul suo telefono o PC. Percorso: `/cordoli/`.
 
@@ -9,6 +9,7 @@ Gare viste dall'alto, da 1 a 5 giocatori, ognuno sul suo telefono o PC. Percorso
 - Roulotte e semirimorchio seguono il gancio: in curva tagliano all'interno. Troppo sterzo a tutta velocità su asfalto: ci si ribalta; troppo veloci sulla terra: testacoda. Dopo qualche secondo si riparte dritti.
 - Chi crea la gara sceglie pista, mezzo, giri (1, 3, 5, 10), soste ai box sì/no, quante auto del computer e bravura.
 - In pista fino a 5 mezzi. Chi crea la gara sceglie quante auto del computer aggiungere (da nessuna fino a riempire i 5 posti), da solo o con gli amici. Se entra un amico, prende il posto di un’auto del computer.
+- A gara in corso chi l'ha creata ha il pulsante «Gara»: ricomincia da capo oppure torna alla scelta di pista e mezzo, senza scollegare gli altri. Le stesse due scelte sono anche dopo la classifica.
 - In gara si vede il distacco dall’auto davanti (▲) e da quella dietro (▼); in classifica il distacco dal primo.
 - A «Difficile» le auto del computer hanno un assetto da corsa (circa 12% in più) e stringono le curve.
 - Soste ai box: gomme che si consumano e benzina che cala. La corsia è a sinistra sul rettilineo di partenza.
