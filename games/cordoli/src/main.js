@@ -3,6 +3,7 @@ import { sfx, unlockAudio, toggleMute, setTune, engine } from './comune/audio.js
 import { Game, LAPS, MAX_CARS, CUPS, POINTS } from './game.js';
 import { CARS, LEVELS, MENU, TYRES, badTyre, gearsOf } from './physics.js';
 import { drawDial } from './dial.js';
+import { ITEMS } from './pazzi.js';
 import { N, at, TRACKS, setTrack, surprise } from './track.js';
 import { Predictor, ahead } from './predict.js';
 import { Renderer, trackThumb } from './render.js';
@@ -22,6 +23,7 @@ const pref = {
 };
 let autoGas = pref.get('gas', 'auto') === 'auto';
 let handShift = pref.get('cambio') === 'mano', shifter = 1; // cambio automatico o a mano
+let uses = 0, held = false; // oggetti lanciati in questa gara
 let tyreChoice = 0; // le gomme scelte per il prossimo pit stop (0: quelle adatte al tempo)
 let spin = pref.get('vista', 'fissa') === 'gira';
 let shadow = pref.get('fantasma', 'si') === 'si', more = false; // il fantasma, e le opzioni in più nella scelta
@@ -48,7 +50,10 @@ function command() {
   const p = !b && has('ArrowUp', 'w', 'gas') ? 1 : 0; // il gas premuto davvero: serve alla partenza
   const g = !b && (autoGas || t || p) ? 1 : 0;
   const m = handShift && view && gearsOf(view.kind) > 1 ? shifter : 0;
-  return { s, g, b, t, m, p, k: tyreChoice };
+  // Nei Kart Pazzi il tasto del turbo lancia l'oggetto: conta ogni pressione.
+  if (t && !held && view?.mad) uses++;
+  held = !!t;
+  return { s, g, b, t, m, p, k: tyreChoice, u: uses };
 }
 function pickTyre(k) { tyreChoice = k; sendInput(); hud(); }
 $('pick').innerHTML = TYRES.slice(1).map((t, n) => `<button type="button" data-tyre="${n + 1}" style="--c:${t.color}" aria-label="Gomme ${t.name}">${t.mark}</button>`).join('');
@@ -61,7 +66,7 @@ function shift(d) {
 }
 function sendInput() {
   if (!running) return;
-  const c = command(), text = `${c.s}${c.g}${c.b}${c.t}${c.m}${c.p}${c.k}`, t = now();
+  const c = command(), text = `${c.s}${c.g}${c.b}${c.t}${c.m}${c.p}${c.k}-${c.u}`, t = now();
   if (text === sent && t - sentAt < 0.25) return;
   sent = text; sentAt = t;
   act({ type: 'in', ...c, n: predictor.input(c, t) });
@@ -129,22 +134,23 @@ function choiceHtml() {
       <button type="button" class="other more" data-a='{"local":"altro"}'>${more ? 'Meno opzioni ▲' : 'Altre opzioni ▼'}</button>
       ${more ? `${yes('qualify', '⏱ Qualifica', view.qualify)}${view.qualify ? '<p class="sub">Prima un giro contro il tempo: chi è più veloce parte davanti.</p>' : ''}
       ${yes('aero', '💨 Scia', view.aero)}${view.aero ? '<p class="sub">Dietro a un\'altra auto vai più forte.</p>' : ''}
-      ${yes('drs', '📡 DRS', view.drs)}${view.drs ? '<p class="sub">Come in F1: a meno di un secondo da chi ti sta davanti vai più veloce, anche oltre la scia.</p>' : ''}
-      ${yes('nitro', '🚀 Turbo', view.nitro)}${view.nitro ? '<p class="sub">Una spinta una volta a giro: pulsante TURBO, o tasto T.</p>' : ''}
+      ${view.mad ? '' : yes('drs', '📡 DRS', view.drs)}${view.drs && !view.mad ? '<p class="sub">Come in F1: a meno di un secondo da chi ti sta davanti vai più veloce, anche oltre la scia.</p>' : ''}
+      ${view.mad ? '' : yes('nitro', '🚀 Turbo', view.nitro)}${view.nitro && !view.mad ? '<p class="sub">Una spinta una volta a giro: pulsante TURBO, o tasto T.</p>' : ''}
       ${yes('night', '🌙 Gara di notte', view.night)}${view.night ? '<p class="sub">Si vede bene solo dove arrivano i fari.</p>' : ''}
-      ${yes('damage', '🔧 Danni', view.damage)}${view.damage ? '<p class="sub">Troppi colpi e l\'auto rallenta: per ripararla passa ai box, a sinistra sul rettilineo.</p>' : ''}
-      ${yes('safety', '🚨 Safety car', view.safety)}${view.safety ? '<p class="sub">Dopo un incidente grosso tutti in fila dietro alla safety car, poi si riparte.</p>' : ''}
-      ${yes('pits', '⛽ Soste ai box', view.pits)}${view.pits ? '<p class="sub">Gomme e benzina si consumano (un pieno: circa 4 giri), quindi conviene correre almeno 5 giri. In gara scegli le gomme del prossimo pit stop: <b>S</b> soft rosse, <b>M</b> medie gialle, <b>H</b> hard bianche, <b>I</b> intermedie verdi, <b>W</b> full wet blu (tasti 1-5). La corsia dei box è a sinistra sul rettilineo.</p>' : ''}
+      ${view.mad ? '' : yes('damage', '🔧 Danni', view.damage)}${view.damage && !view.mad ? '<p class="sub">Troppi colpi e l\'auto rallenta: per ripararla passa ai box, a sinistra sul rettilineo.</p>' : ''}
+      ${view.mad ? '' : yes('safety', '🚨 Safety car', view.safety)}${view.safety && !view.mad ? '<p class="sub">Dopo un incidente grosso tutti in fila dietro alla safety car, poi si riparte.</p>' : ''}
+      ${view.mad ? '' : yes('pits', '⛽ Soste ai box', view.pits)}${view.pits && !view.mad ? '<p class="sub">Gomme e benzina si consumano (un pieno: circa 4 giri), quindi conviene correre almeno 5 giri. In gara scegli le gomme del prossimo pit stop: <b>S</b> soft rosse, <b>M</b> medie gialle, <b>H</b> hard bianche, <b>I</b> intermedie verdi, <b>W</b> full wet blu (tasti 1-5). La corsia dei box è a sinistra sul rettilineo.</p>' : ''}
       ${local}` : ''}`
-    : `<p class="sub">${view.elim ? 'Eliminazione' : `${view.teams ? 'A squadre · ' : ''}${view.laps} ${view.laps > 1 ? 'giri' : 'giro'}`} · ${METEO[view.meteo]}${view.qualify ? ' · con qualifica' : ''}${view.aero ? ' · scia' : ''}${view.drs ? ' · DRS' : ''}${view.nitro ? ' · turbo' : ''}${view.night ? ' · di notte' : ''}${view.damage ? ' · danni' : ''}${view.safety ? ' · safety car' : ''} · ${view.pits ? 'con soste ai box' : 'senza soste'} · ${bots ? `${bots} auto del computer (${LEVELS[view.level].name})` : 'senza auto del computer'}</p>`;
+    : `<p class="sub">${view.mad ? 'Kart Pazzi · ' : ''}${view.elim ? 'Eliminazione' : `${view.teams ? 'A squadre · ' : ''}${view.laps} ${view.laps > 1 ? 'giri' : 'giro'}`} · ${METEO[view.meteo]}${view.qualify ? ' · con qualifica' : ''}${view.aero ? ' · scia' : ''}${view.drs ? ' · DRS' : ''}${view.nitro ? ' · turbo' : ''}${view.night ? ' · di notte' : ''}${view.damage ? ' · danni' : ''}${view.safety ? ' · safety car' : ''} · ${view.pits ? 'con soste ai box' : 'senza soste'} · ${bots ? `${bots} auto del computer (${LEVELS[view.level].name})` : 'senza auto del computer'}</p>`;
   return `<div class="card"><h2>${boss ? 'Prepara la gara' : cup ? '🏆 Campionato' : `${TRACKS[view.track].name} · ${car.name}`}</h2>
-    ${boss ? `<div class="opts modes">${opt({ type: 'cup', n: 0 }, '🏁 Gara', !cup && !view.elim && !view.teams)}${opt({ type: 'cup', n: cup || CUPS[0] }, '🏆 Campionato', !!cup)}${opt({ type: 'elim' }, '❌ Eliminazione', view.elim)}${opt({ type: 'teams' }, '👥 Squadre', view.teams)}</div>` : ''}
+    ${boss ? `<div class="opts modes">${opt({ type: 'cup', n: 0 }, '🏁 Gara', !cup && !view.elim && !view.teams && !view.mad)}${opt({ type: 'cup', n: cup || CUPS[0] }, '🏆 Campionato', !!cup)}${opt({ type: 'elim' }, '❌ Eliminazione', view.elim)}${opt({ type: 'teams' }, '👥 Squadre', view.teams)}${opt({ type: 'mad' }, '🎉 Kart Pazzi', view.mad)}</div>` : ''}
+    ${view.mad ? `<p class="sub"><b>Kart Pazzi:</b> passa sulle casse <b>?</b> e lancia quello che trovi col tasto in alto a destra (o T): ${ITEMS.razzo} razzo, ${ITEMS.peperoncino} peperoncino per scattare, ${ITEMS.scudo} scudo, ${ITEMS.olio} olio dietro di te. Tieni una curva a lungo e quando raddrizzi parte il turbo: scintille azzurre, arancio, viola.</p>` : ''}
     ${boss && cup ? `<div class="opts"><span>Gare del campionato</span>${CUPS.map((n) => opt({ type: 'cup', n, x: 1 }, n, cup === n)).join('')}</div>` : ''}
     ${view.teams ? `<p class="sub">Due contro due: si sommano i punti dei due compagni (${POINTS.slice(0, 4).join(', ')}).${view.grid.length > 4 ? ' In cinque contano i due migliori di ogni squadra.' : ''}</p>` : ''}
     ${view.elim ? `<p class="sub">A ogni giro l'ultimo è fuori: vince chi resta. ${view.grid.length > 1 ? `Con ${view.grid.length} auto dura al massimo ${view.grid.length - 1} giri.` : 'Servono almeno 2 auto: aggiungi un\'auto del computer.'}</p>` : ''}
     ${cup ? `<p class="sub">${cup} gare: a ogni gara pista e auto a caso, uguali per tutti. Punti: ${POINTS.join(', ')}. A pari punti vince chi ha meno secondi di distacco.</p>`
     : `<div class="cars tracks">${tracks}</div>${about}
-    <div class="cars">${cars}</div>${stats}`}
+    ${view.mad ? '' : `<div class="cars">${cars}</div>${stats}`}`}
     <button type="button" class="other more" data-a='{"local":"garage"}'>🔧 Il tuo garage · 🪙 ${loadProfile(me.name).monete}</button>
     ${boss ? '' : local}
     ${host}<ul>${grid}</ul>
@@ -213,7 +219,10 @@ function refresh() {
   pad.hidden = !driving;
   pad.classList.toggle('manual', !autoGas || phase === 'semaforo'); // in partenza il GAS c'è sempre
   $('shift').hidden = !handShift || gearsOf(view.kind) < 2;
-  $('turbo').hidden = !view.nitro; $('turbo').classList.toggle('empty', !view.cars[seat]?.charge);
+  const mine = view.cars[seat], mad = !!mine?.mad;
+  $('turbo').hidden = !view.nitro && !mad; $('turbo').classList.toggle('empty', mad ? !mine.item : !mine?.charge);
+  $('turbo').classList.toggle('item', mad && !!mine.item);
+  $('turbo').textContent = mad ? ITEMS[mine.item] ?? '?' : 'TURBO';
   $('hud').hidden = !running;
   const racing = phase === 'semaforo' || phase === 'gara';
   $('gara').hidden = !(racing && app.isHost());
@@ -269,13 +278,13 @@ function gauges(c) {
   }
   if (view.phase === 'gara' && view.clock < 1.2 && c.turbo > 0 && launched !== view.race) { launched = view.race; flash = { text: '🚀 Partenza lampo!', until: now() + 1.5 }; }
   else if (view.phase === 'gara' && view.clock < 0.5 && c.stall > 0 && launched !== view.race) { launched = view.race; flash = { text: '💨 Gas troppo presto: le ruote pattinano', until: now() + 1.8 }; }
-  const picking = view.pits && !c.done && !c.out && (view.phase === 'semaforo' || view.phase === 'gara');
+  const picking = view.pits && !view.mad && !c.done && !c.out && (view.phase === 'semaforo' || view.phase === 'gara');
   $('pick').hidden = !picking;
   if (picking) for (const b of $('pick').children) {
     b.classList.toggle('on', +b.dataset.tyre === c.next);
     b.classList.toggle('fitted', +b.dataset.tyre === c.tyre);
   }
-  note(c, c.service > 0 ? `🔧 Pit stop… ${Math.ceil(c.service)}` : c.hurt > 0.55 ? '🔧 Auto danneggiata: ai box!' : c.fuel <= 0 ? '⛽ Sei a secco: ai box!' : c.fuel < 0.25 ? '⛽ Poca benzina: ai box!' : c.wear > 0.75 ? '🛞 Gomme finite: ai box!' : view.pits && view.phase === 'gara' && badTyre(c) ? `🛞 Gomme sbagliate: ai box per le ${c.wet > 0.75 ? 'full wet' : c.wet > 0.3 ? 'intermedie' : 'slick'}!` : '');
+  note(c, c.service > 0 ? `🔧 Pit stop… ${Math.ceil(c.service)}` : c.hurt > 0.55 ? '🔧 Auto danneggiata: ai box!' : c.fuel <= 0 ? '⛽ Sei a secco: ai box!' : c.fuel < 0.25 ? '⛽ Poca benzina: ai box!' : c.wear > 0.75 ? '🛞 Gomme finite: ai box!' : view.pits && !view.mad && view.phase === 'gara' && badTyre(c) ? `🛞 Gomme sbagliate: ai box per le ${c.wet > 0.75 ? 'full wet' : c.wet > 0.3 ? 'intermedie' : 'slick'}!` : '');
 }
 
 let boosting = false, launched = 0;
@@ -355,13 +364,14 @@ function frame(stamp) {
   const spook = ghostNow(cars, t);
   const lights = view.phase === 'semaforo' ? Math.max(0, 4 - view.countdown) : view.phase === 'gara' && view.clock < 2 ? -1 : 0;
   renderer.draw(camera(dt, cars), cars, { time: t, lights, me: seat, base: baseScale(), rain: running && view.rain, ghost: spook,
+    pazzi: running && view.pazzi && { ...view.pazzi, age: Math.min(0.2, t - viewAt) },
     night: running && view.night, pace: view.pace && { p: view.pace.p + view.pace.v * Math.min(0.3, t - viewAt) } });
   if (running) renderer.map($('map'), cars, seat);
   const car = cars[seat];
   $('dial').hidden = !running || !car;
   if (running && car) {
     const forward = car.vx * Math.cos(car.a) + car.vy * Math.sin(car.a);
-    drawDial($('dial'), Math.hypot(car.vx, car.vy), car.gear, gearsOf(car.kind), forward < -20, view.cars[seat]?.drs);
+    drawDial($('dial'), Math.hypot(car.vx, car.vy), car.gear, gearsOf(car.kind), forward < -20, view.cars[seat]?.drs, ITEMS[view.cars[seat]?.item]);
   }
   const me = cars[seat];
   if (me && (view.phase === 'gara' || view.phase === 'semaforo') && !view.cars[seat].done && !view.cars[seat].out) {
@@ -461,7 +471,7 @@ const app = startApp({
     if (view?.phase === 'gara' && v.phase === 'fine') gain = saveRace(v, seat)?.guadagno ?? 0;
     surprise(v.seed);
     view = v; viewAt = now();
-    if (v.phase === 'semaforo' && was !== v.race) { shifter = 1; tyreChoice = 0; keys.clear(); touch.clear(); paintPad(); renderer.clear(); predictor.reset(); cam = null; sent = ''; }
+    if (v.phase === 'semaforo' && was !== v.race) { shifter = 1; tyreChoice = 0; uses = 0; keys.clear(); touch.clear(); paintPad(); renderer.clear(); predictor.reset(); cam = null; sent = ''; }
     if (v.cars.length && !app.isHost()) predictor.snapshot(v, seat, now()); else if (!v.cars.length) predictor.reset();
     refresh(); hud(); wearLook();
     if (ended) { sfx.finish(); const c = v.cars[v.cup.table[0].seat]; if (c) renderer.party(c.x, c.y); }

@@ -3,6 +3,7 @@ import { N, STEP, TRACKS, setTrack, gridSlot, surprise, newSurprise } from './tr
 import { MAX_PLAYERS } from './comune/protocol.js';
 import { cleanLook } from './garage.js';
 import { CARS, LEVELS, BOOST, SPIN, bestTyre, makeCar, stepCar, collide, slipstream, drive, totalLength } from './physics.js';
+import { newPazzi, stepPazzi, viewPazzi } from './pazzi.js';
 
 export const MAX_CARS = MAX_PLAYERS; // auto in pista, tra giocatori e computer
 export const DT = 1 / 120;
@@ -15,6 +16,7 @@ export const POINTS = [10, 7, 5, 3, 1]; // dal primo al quinto
 const SAFETY = { bang: 270, speed: 230, min: 6, max: 16, every: 25 }; // quando esce la safety car, quanto va piano e quanto resta
 const MAX_GAP = 60; // un ritiro non pesa all'infinito sulla somma dei distacchi
 const MARK = 4; // ogni quanti campioni di pista si prende il tempo, per i distacchi
+const KART = CARS.findIndex((c) => c.id === 'kart');
 const BOT_NAMES = ['Turbo', 'Saetta', 'Fulmine', 'Razzo'];
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Number(v) || 0));
 function shuffle(list) {
@@ -40,6 +42,8 @@ export class Game {
     this.quali = false; // si sta correndo la qualifica
     this.pole = null; // i posti in ordine di partenza, dopo la qualifica
     this.aero = true; // la scia
+    this.mad = false; // Kart Pazzi
+    this.pazzi = newPazzi();
     this.drs = true; // più velocità a meno di un secondo da chi sta davanti
     this.nitro = true; // il turbo, una volta a giro
     this.night = false; // gara di notte, con i fari
@@ -82,12 +86,13 @@ export class Game {
     if (a.type === 'in') {
       const c = this.cars[seat];
       if (!c) return;
-      c.input = { s: clamp(a.s, -1, 1), g: a.g ? 1 : 0, b: a.b ? 1 : 0, t: a.t ? 1 : 0, m: Math.round(clamp(a.m, 0, 8)), p: a.p ? 1 : 0, k: Math.round(clamp(a.k, 0, 5)) };
+      c.input = { s: clamp(a.s, -1, 1), g: a.g ? 1 : 0, b: a.b ? 1 : 0, t: a.t ? 1 : 0, u: Math.round(clamp(a.u, 0, 999)), m: Math.round(clamp(a.m, 0, 8)), p: a.p ? 1 : 0, k: Math.round(clamp(a.k, 0, 5)) };
       c.ack = Math.max(0, Math.floor(Number(a.n) || 0));
       c.age = 0;
     } else if (a.type === 'look') { p.look = cleanLook(a.look); if (this.cars[seat]) this.cars[seat].look = p.look; }
     else if (seat !== 0) return;
-    else if (a.type === 'class' && this.phase === 'scelta' && Number.isInteger(a.kind) && CARS[a.kind]) this.kind = a.kind;
+    else if (a.type === 'mad' && this.phase === 'scelta') { this.mad = true; this.kind = KART; this.cups = 0; this.elim = this.teams = false; }
+    else if (a.type === 'class' && !this.mad && this.phase === 'scelta' && Number.isInteger(a.kind) && CARS[a.kind]) this.kind = a.kind;
     else if (a.type === 'track' && this.phase === 'scelta' && Object.hasOwn(TRACKS, a.id)) { this.track = a.id; setTrack(a.id); }
     else if (a.type === 'laps' && this.phase === 'scelta' && LAPS.includes(a.n)) this.laps = a.n;
     else if (a.type === 'pits' && this.phase === 'scelta') this.pits = !!a.on;
@@ -96,9 +101,9 @@ export class Game {
     else if (a.type === 'cup' && this.phase === 'scelta' && (a.n === 0 || CUPS.includes(a.n))) {
       if (a.n && !this.cups) this.laps = 1; // gare brevi, ma i giri si possono cambiare
       this.cups = a.n;
-      this.elim = this.teams = false;
-    } else if (a.type === 'elim' && this.phase === 'scelta') { this.elim = true; this.teams = false; this.cups = 0; }
-    else if (a.type === 'teams' && this.phase === 'scelta') { this.teams = true; this.elim = false; this.cups = 0; }
+      this.elim = this.teams = this.mad = false;
+    } else if (a.type === 'elim' && this.phase === 'scelta') { this.elim = true; this.teams = this.mad = false; this.cups = 0; }
+    else if (a.type === 'teams' && this.phase === 'scelta') { this.teams = true; this.elim = this.mad = false; this.cups = 0; }
     else if (a.type === 'mate' && this.phase === 'scelta' && Number.isInteger(a.n) && a.n > 0 && a.n < MAX_CARS) this.mate = a.n;
     else if (['night', 'damage', 'safety'].includes(a.type) && this.phase === 'scelta') this[a.type] = !!a.on;
     else if (a.type === 'qualify' && this.phase === 'scelta') this.qualify = !!a.on;
@@ -183,8 +188,9 @@ export class Game {
     this.cars = list.map((e) => {
       const k = this.quali ? 0 : order.indexOf(e); // in qualifica partono tutti dallo stesso punto, senza toccarsi
       const c = makeCar(e.kind, gridSlot(k, gap));
-      return Object.assign(c, { look: this.players[e.seat]?.look, team: e.team || 0, dmg: this.damage && !this.quali, pits: this.pits, lastLap: this.total === 1, wet: this.water, tyre: this.pits ? bestTyre(this.water) : 0, solo: this.quali, aero: this.aero, charge: this.nitro ? 1 : 0, color: e.color, name: e.name, input: { s: 0, g: 0, b: 0 }, ack: 0, age: 0, done: 0, lap: 0, lapStart: 0, mark: -Infinity, times: new Map(), last: 0, best: 0, bot: { base: [-28, 28, 0, 14, -14][e.seat], lane: 0, stuck: 0, back: 0 } });
+      return Object.assign(c, { look: this.players[e.seat]?.look, team: e.team || 0, dmg: this.damage && !this.quali && !this.mad, pits: this.pits && !this.mad, mad: this.mad && !this.quali, lastLap: this.total === 1, wet: this.water, tyre: this.pits && !this.mad ? bestTyre(this.water) : 0, solo: this.quali, aero: this.aero, charge: this.nitro && !this.mad ? 1 : 0, color: e.color, name: e.name, input: { s: 0, g: 0, b: 0 }, ack: 0, age: 0, done: 0, lap: 0, lapStart: 0, mark: -Infinity, times: new Map(), last: 0, best: 0, bot: { base: [-28, 28, 0, 14, -14][e.seat], lane: 0, stuck: 0, back: 0 } });
     });
+    this.pazzi = newPazzi();
     this.race++; // gara nuova: tutti azzerano la loro previsione
     this.rest = 0;
     this.phase = 'semaforo';
@@ -231,7 +237,7 @@ export class Game {
 
   /** DRS: acceso per chi ha l'auto davanti a meno di un secondo. */
   openDrs() {
-    const order = this.drs && !this.quali && !this.pace && this.phase === 'gara' ? this.ranking() : null;
+    const order = this.drs && !this.mad && !this.quali && !this.pace && this.phase === 'gara' ? this.ranking() : null;
     if (!order) { for (const c of this.cars) c.drs = false; return; }
     const gaps = this.gaps(order);
     order.forEach((i, k) => {
@@ -272,6 +278,7 @@ export class Game {
       stepCar(c, input, DT);
     }
     collide(this.cars);
+    if (this.mad && !this.quali) stepPazzi(this, DT);
     this.bangs();
     if (this.pace) this.lead();
     for (const [i, c] of this.cars.entries()) if (!c.out) this.count(i, c);
@@ -294,7 +301,7 @@ export class Game {
     }
   }
   callSafety() {
-    if (!this.safety || this.pace || this.phase !== 'gara' || this.quali || this.knock || this.firstDone || this.clock < this.calm || this.cars.length < 2) return;
+    if (!this.safety || this.mad || this.pace || this.phase !== 'gara' || this.quali || this.knock || this.firstDone || this.clock < this.calm || this.cars.length < 2) return;
     const first = this.cars[this.ranking()[0]];
     if (first.prog < 0 || first.prog > (this.total - 0.6) * N) return; // a fine gara non conviene
     this.pace = { p: first.prog + 16, t: 0 };
@@ -398,7 +405,7 @@ export class Game {
     const r = (v, d = 10) => Math.round(v * d) / d;
     const order = this.ranking(), gaps = this.gaps(order);
     return {
-      phase: this.phase, race: this.race, laps: this.phase === 'scelta' ? this.laps : this.total, elim: this.elim, knock: this.phase !== 'scelta' && this.knock, meteo: this.meteo, qualify: this.qualify, quali: this.phase !== 'scelta' && this.quali, aero: this.aero, drs: this.drs, nitro: this.nitro, night: this.night, damage: this.damage, safety: this.safety, teams: this.teams, mate: this.mate, sides: this.phase === 'fine' ? this.sides : null,
+      phase: this.phase, race: this.race, laps: this.phase === 'scelta' ? this.laps : this.total, elim: this.elim, knock: this.phase !== 'scelta' && this.knock, meteo: this.meteo, qualify: this.qualify, quali: this.phase !== 'scelta' && this.quali, aero: this.aero, mad: this.mad, pazzi: this.mad && this.phase !== 'scelta' && !this.quali ? viewPazzi(this.pazzi) : null, drs: this.drs, nitro: this.nitro, night: this.night, damage: this.damage, safety: this.safety, teams: this.teams, mate: this.mate, sides: this.phase === 'fine' ? this.sides : null,
       pace: this.pace && { p: r(this.pace.p, 100), v: SAFETY.speed / STEP }, rain: this.phase !== 'scelta' && this.rain, water: r(this.water, 100), kind: this.kind, track: this.track, seed: this.seed, level: this.level, bots: this.bots, pits: this.pits, countdown: this.phase === 'semaforo' ? Math.ceil(this.countdown) : 0,
       cups: this.cups,
       cup: this.cup && {
@@ -412,7 +419,7 @@ export class Game {
       cars: this.cars.map((c, i) => ({
         kind: c.kind, color: c.color, name: c.name, gap: gaps[i] && (gaps[i].laps ? gaps[i] : { s: r(gaps[i].s, 10) }), auto: !this.human(i),
         x: r(c.x), y: r(c.y), a: r(c.a, 1000), vx: r(c.vx), vy: r(c.vy), w: r(c.w, 100), st: r(c.st, 100), i: c.i, prog: c.prog, surf: c.surf, z: c.z, ta: r(c.ta, 1000), tw: r(c.tw, 100), stress: r(c.stress, 100), crash: r(c.crash, 100), rolled: c.rolled, boost: c.boost, engine: c.engine,
-        look: c.look, team: c.team, dmg: c.dmg, hurt: r(c.hurt, 100), cap: Math.round(c.cap), wet: r(Number(c.wet), 1000), tyre: c.tyre, next: c.next, out: c.out, solo: c.solo, aero: c.aero, draft: r(c.draft, 100), turbo: r(c.turbo, 100), charge: c.charge, gear: c.gear, drs: c.drs, stall: r(c.stall, 100), pits: c.pits, fuel: r(c.fuel, 1000), wear: r(c.wear, 1000), service: r(c.service, 100), served: c.served, lane: c.lane,
+        look: c.look, team: c.team, dmg: c.dmg, hurt: r(c.hurt, 100), cap: Math.round(c.cap), wet: r(Number(c.wet), 1000), tyre: c.tyre, next: c.next, out: c.out, solo: c.solo, aero: c.aero, draft: r(c.draft, 100), turbo: r(c.turbo, 100), charge: c.charge, gear: c.gear, mad: c.mad, drift: r(c.drift, 100), shield: r(c.shield, 10), item: c.item, drs: c.drs, stall: r(c.stall, 100), pits: c.pits, fuel: r(c.fuel, 1000), wear: r(c.wear, 1000), service: r(c.service, 100), served: c.served, lane: c.lane,
         input: [r(c.input.s, 100), c.input.g, c.input.b, c.input.t ? 1 : 0, c.input.m || 0, c.input.k || 0], ack: c.ack, age: r(c.age, 1000),
         done: r(c.done, 100), lap: c.lap, lapStart: r(c.lapStart, 100), last: r(c.last, 100), best: r(c.best, 100),
       })),
