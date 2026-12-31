@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Game, DT, MAX_CARS, POINTS } from '../src/game.js';
-import { CARS, MENU, gearsOf, gearTop, makeCar, stepCar, collide, drive } from '../src/physics.js';
+import { CARS, MENU, gearsOf, gearTop, bestTyre, makeCar, stepCar, collide, drive } from '../src/physics.js';
 import { TRACK, N, STEP, WALL, PIT, at, gridSlot, surfaceAt } from '../src/track.js';
 import { Predictor } from '../src/predict.js';
 
@@ -485,5 +485,39 @@ describe('partenza lampo e cambio', () => {
     expect(gearsOf(CARS.findIndex((c) => c.id === 'kart'))).toBe(1);
     expect(CARS[MENU[0]].id).toBe('f1');
     expect(MENU).toHaveLength(CARS.length);
+  });
+});
+
+describe('gomme e meteo', () => {
+  const lap = (tyre, water) => {
+    const c = makeCar(7, gridSlot(0)); // di traverso: quanto scivola ancora dopo un attimo
+    Object.assign(c, { pits: true, tyre, wet: water, vx: -400 * Math.sin(c.a), vy: 400 * Math.cos(c.a) });
+    for (let i = 0; i < 10; i++) stepCar(c, { s: 0, g: 0, b: 0 }, 1 / 120);
+    return Math.abs(c.vy * Math.cos(c.a) - c.vx * Math.sin(c.a));
+  };
+  it('le gomme giuste tengono di più', () => {
+    expect(lap(1, 0)).toBeLessThan(lap(5, 0));
+    expect(lap(5, 1)).toBeLessThan(lap(1, 1));
+    expect([bestTyre(0), bestTyre(0.5), bestTyre(1)]).toEqual([2, 4, 5]);
+  });
+  it('al via si montano le gomme scelte, o quelle adatte al tempo', () => {
+    const g = new Game(people(2));
+    g.action(0, { type: 'pits', on: true });
+    g.action(0, { type: 'meteo', n: 1 });
+    g.action(0, { type: 'go' });
+    g.action(1, { type: 'in', s: 0, g: 0, b: 0, k: 4 });
+    g.step(1 / 60);
+    expect([g.cars[0].tyre, g.cars[1].tyre, g.cars[2].tyre]).toEqual([5, 4, 5]);
+  });
+  it('col tempo variabile la pista si bagna e si asciuga', () => {
+    const g = new Game(people(1));
+    g.action(0, { type: 'meteo', n: 3 });
+    g.action(0, { type: 'go' });
+    g.phase = 'gara';
+    g.water = 0; g.sky = { to: 0, in: 0 };
+    for (let i = 0; i < 1200; i++) g.weather(1 / 120);
+    expect(g.water).toBeGreaterThan(0.3);
+    expect(g.cars.every((c) => c.wet === g.water)).toBe(true);
+    expect(g.outbox.some((o) => o.msg.type === 'weather' && o.msg.up)).toBe(true);
   });
 });

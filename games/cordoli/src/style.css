@@ -86,3 +86,10 @@ button.other.more { font-size: 14px; padding: 8px; }
 #trofei .shop button.on { border-color: #ffd23f; background: #34407a; } #trofei .shop i { font-style: normal; font-size: 22px; height: 28px; display: grid; place-items: center; } #trofei .shop .dot { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff8; } #trofei .shop small { opacity: .8; }
 #trofei .show { justify-content: center; } #trofei .show canvas { width: 46%; background: #454a5c; border-radius: 12px; }
 #trofei .deal { min-height: 52px; display: grid; place-items: center; } #trofei .buy { background: #ffd23f; color: #1b1b2f; } .coins { margin: 4px 0 8px; font-size: 18px; }
+#pick { position: absolute; left: max(8px, env(safe-area-inset-left)); top: calc(236px + env(safe-area-inset-top)); display: flex; gap: 5px; pointer-events: auto; z-index: 3; }
+#pick[hidden] { display: none; }
+#pick button { width: 36px; height: 36px; padding: 0; border-radius: 50%; background: #161b33d9; color: #fff; border: 4px solid var(--c); font-size: 14px; font-weight: 900; touch-action: none; }
+#pick button.on { background: var(--c); color: #161b33; }
+#pick button.fitted { outline: 2px solid #fff; outline-offset: 1px; }
+@media (orientation: landscape) and (max-height: 500px) { #pick { left: 50%; transform: translateX(-50%); top: calc(48px + env(safe-area-inset-top)); } }
+@media (orientation: portrait) { #note { top: 34%; } #lights { top: 41%; } }

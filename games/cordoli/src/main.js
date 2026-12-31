@@ -1,7 +1,7 @@
 import { startApp, $ } from './comune/app.js';
 import { sfx, unlockAudio, toggleMute, setTune, engine } from './comune/audio.js';
 import { Game, LAPS, MAX_CARS, CUPS, POINTS } from './game.js';
-import { CARS, LEVELS, MENU, gearsOf } from './physics.js';
+import { CARS, LEVELS, MENU, TYRES, badTyre, gearsOf } from './physics.js';
 import { drawDial } from './dial.js';
 import { N, at, TRACKS, setTrack, surprise } from './track.js';
 import { Predictor, ahead } from './predict.js';
@@ -22,6 +22,7 @@ const pref = {
 };
 let autoGas = pref.get('gas', 'auto') === 'auto';
 let handShift = pref.get('cambio') === 'mano', shifter = 1; // cambio automatico o a mano
+let tyreChoice = 0; // le gomme scelte per il prossimo pit stop (0: quelle adatte al tempo)
 let spin = pref.get('vista', 'fissa') === 'gira';
 let shadow = pref.get('fantasma', 'si') === 'si', more = false; // il fantasma, e le opzioni in più nella scelta
 let tape = [], lastTape = [], tapeLap = -1, ghost = null, ghostId = '', viewAt = 0;
@@ -47,8 +48,11 @@ function command() {
   const p = !b && has('ArrowUp', 'w', 'gas') ? 1 : 0; // il gas premuto davvero: serve alla partenza
   const g = !b && (autoGas || t || p) ? 1 : 0;
   const m = handShift && view && gearsOf(view.kind) > 1 ? shifter : 0;
-  return { s, g, b, t, m, p };
+  return { s, g, b, t, m, p, k: tyreChoice };
 }
+function pickTyre(k) { tyreChoice = k; sendInput(); hud(); }
+$('pick').innerHTML = TYRES.slice(1).map((t, n) => `<button type="button" data-tyre="${n + 1}" style="--c:${t.color}" aria-label="Gomme ${t.name}">${t.mark}</button>`).join('');
+$('pick').addEventListener('pointerdown', (e) => { const b = e.target.closest('[data-tyre]'); if (b) { e.preventDefault(); pickTyre(+b.dataset.tyre); } });
 /** Cambio a mano: su o giù di una marcia. */
 function shift(d) {
   if (!view || !handShift) return;
@@ -57,7 +61,7 @@ function shift(d) {
 }
 function sendInput() {
   if (!running) return;
-  const c = command(), text = `${c.s}${c.g}${c.b}${c.t}${c.m}${c.p}`, t = now();
+  const c = command(), text = `${c.s}${c.g}${c.b}${c.t}${c.m}${c.p}${c.k}`, t = now();
   if (text === sent && t - sentAt < 0.25) return;
   sent = text; sentAt = t;
   act({ type: 'in', ...c, n: predictor.input(c, t) });
@@ -67,6 +71,7 @@ addEventListener('keydown', (e) => {
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(k)) e.preventDefault();
   if (!e.repeat && (k === 'e' || k === 'q')) shift(k === 'e' ? 1 : -1);
+  if (view?.pits && k >= '1' && k <= '5' && k.length === 1) pickTyre(+k);
   keys.add(k); sendInput();
 });
 addEventListener('keyup', (e) => { keys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key); sendInput(); });
@@ -97,7 +102,7 @@ function panel(html) {
 }
 const opt = (a, label, on, extra = '') => `<button type="button" data-a='${JSON.stringify(a)}' class="${on ? 'on' : ''}" ${extra}>${label}</button>`;
 
-const METEO = ['☀️ Sole', '🌧️ Pioggia', '🎲 A caso'];
+const METEO = ['☀️ Sole', '🌧️ Pioggia', '🎲 A caso', '🌦️ Variabile'];
 const TEAM = ['', '🔵', '🟠'], TEAMS = ['', 'Squadra blu', 'Squadra arancio'];
 const stars = (n) => '★'.repeat(n) + '☆'.repeat(4 - n);
 function choiceHtml() {
@@ -129,7 +134,7 @@ function choiceHtml() {
       ${yes('night', '🌙 Gara di notte', view.night)}${view.night ? '<p class="sub">Si vede bene solo dove arrivano i fari.</p>' : ''}
       ${yes('damage', '🔧 Danni', view.damage)}${view.damage ? '<p class="sub">Troppi colpi e l\'auto rallenta: per ripararla passa ai box, a sinistra sul rettilineo.</p>' : ''}
       ${yes('safety', '🚨 Safety car', view.safety)}${view.safety ? '<p class="sub">Dopo un incidente grosso tutti in fila dietro alla safety car, poi si riparte.</p>' : ''}
-      ${yes('pits', '⛽ Soste ai box', view.pits)}${view.pits ? '<p class="sub">Gomme e benzina si consumano. Un pieno basta per circa 4 giri: la corsia dei box è a sinistra sul rettilineo.</p>' : ''}
+      ${yes('pits', '⛽ Soste ai box', view.pits)}${view.pits ? '<p class="sub">Gomme e benzina si consumano (un pieno: circa 4 giri), quindi conviene correre almeno 5 giri. In gara scegli le gomme del prossimo pit stop: <b>S</b> soft rosse, <b>M</b> medie gialle, <b>H</b> hard bianche, <b>I</b> intermedie verdi, <b>W</b> full wet blu (tasti 1-5). La corsia dei box è a sinistra sul rettilineo.</p>' : ''}
       ${local}` : ''}`
     : `<p class="sub">${view.elim ? 'Eliminazione' : `${view.teams ? 'A squadre · ' : ''}${view.laps} ${view.laps > 1 ? 'giri' : 'giro'}`} · ${METEO[view.meteo]}${view.qualify ? ' · con qualifica' : ''}${view.aero ? ' · scia' : ''}${view.drs ? ' · DRS' : ''}${view.nitro ? ' · turbo' : ''}${view.night ? ' · di notte' : ''}${view.damage ? ' · danni' : ''}${view.safety ? ' · safety car' : ''} · ${view.pits ? 'con soste ai box' : 'senza soste'} · ${bots ? `${bots} auto del computer (${LEVELS[view.level].name})` : 'senza auto del computer'}</p>`;
   return `<div class="card"><h2>${boss ? 'Prepara la gara' : cup ? '🏆 Campionato' : `${TRACKS[view.track].name} · ${car.name}`}</h2>
@@ -264,7 +269,13 @@ function gauges(c) {
   }
   if (view.phase === 'gara' && view.clock < 1.2 && c.turbo > 0 && launched !== view.race) { launched = view.race; flash = { text: '🚀 Partenza lampo!', until: now() + 1.5 }; }
   else if (view.phase === 'gara' && view.clock < 0.5 && c.stall > 0 && launched !== view.race) { launched = view.race; flash = { text: '💨 Gas troppo presto: le ruote pattinano', until: now() + 1.8 }; }
-  note(c, c.service > 0 ? `🔧 Pit stop… ${Math.ceil(c.service)}` : c.hurt > 0.55 ? '🔧 Auto danneggiata: ai box!' : c.fuel <= 0 ? '⛽ Sei a secco: ai box!' : c.fuel < 0.25 ? '⛽ Poca benzina: ai box!' : c.wear > 0.75 ? '🛞 Gomme finite: ai box!' : '');
+  const picking = view.pits && !c.done && !c.out && (view.phase === 'semaforo' || view.phase === 'gara');
+  $('pick').hidden = !picking;
+  if (picking) for (const b of $('pick').children) {
+    b.classList.toggle('on', +b.dataset.tyre === c.next);
+    b.classList.toggle('fitted', +b.dataset.tyre === c.tyre);
+  }
+  note(c, c.service > 0 ? `🔧 Pit stop… ${Math.ceil(c.service)}` : c.hurt > 0.55 ? '🔧 Auto danneggiata: ai box!' : c.fuel <= 0 ? '⛽ Sei a secco: ai box!' : c.fuel < 0.25 ? '⛽ Poca benzina: ai box!' : c.wear > 0.75 ? '🛞 Gomme finite: ai box!' : view.pits && view.phase === 'gara' && badTyre(c) ? `🛞 Gomme sbagliate: ai box per le ${c.wet > 0.75 ? 'full wet' : c.wet > 0.3 ? 'intermedie' : 'slick'}!` : '');
 }
 
 let boosting = false, launched = 0;
@@ -295,6 +306,7 @@ function hud() {
   const order = view.order;
   gauges(c);
   put('lights', String(view.phase === 'semaforo' ? (view.countdown > 3 ? 'Pronti…' : view.countdown) : view.phase === 'gara' && view.clock < 1 ? 'VIA!' : ''));
+  if (!c) $('pick').hidden = true;
   if (!c) { put('pos', 'Guardi la gara'); put('lap', ''); put('times', ''); put('gap', ''); return; }
   put('pos', view.quali ? '⏱ Qualifica' : `<b>${order.indexOf(seat) + 1}°</b>/${view.cars.length}`);
   put('lap', c.out ? 'Eliminato' : c.done ? 'Arrivato!' : `Giro ${Math.min(view.laps, Math.max(1, Math.floor(c.prog / N) + 1))}/${view.laps}`);
@@ -449,7 +461,7 @@ const app = startApp({
     if (view?.phase === 'gara' && v.phase === 'fine') gain = saveRace(v, seat)?.guadagno ?? 0;
     surprise(v.seed);
     view = v; viewAt = now();
-    if (v.phase === 'semaforo' && was !== v.race) { shifter = 1; keys.clear(); touch.clear(); paintPad(); renderer.clear(); predictor.reset(); cam = null; sent = ''; }
+    if (v.phase === 'semaforo' && was !== v.race) { shifter = 1; tyreChoice = 0; keys.clear(); touch.clear(); paintPad(); renderer.clear(); predictor.reset(); cam = null; sent = ''; }
     if (v.cars.length && !app.isHost()) predictor.snapshot(v, seat, now()); else if (!v.cars.length) predictor.reset();
     refresh(); hud(); wearLook();
     if (ended) { sfx.finish(); const c = v.cars[v.cup.table[0].seat]; if (c) renderer.party(c.x, c.y); }
@@ -457,6 +469,7 @@ const app = startApp({
   onMessage(m) {
     if (m.type === 'light') sfx.light();
     else if (m.type === 'go') sfx.go();
+    else if (m.type === 'weather') flash = { text: m.up ? (m.to === 1 ? '⛈️ Arriva il diluvio!' : '🌦️ Comincia a piovere') : (m.to === 0 ? '☀️ Smette: la pista si asciuga' : '🌤️ Piove di meno'), until: now() + 3 };
     else if (m.type === 'safety') { if (m.on) sfx.siren(); else { sfx.go(); flash = { text: '🟢 Pista libera, gas!', until: now() + 1.8 }; } }
     else if (m.type === 'out') { sfx.out(); flash = { text: m.seat === seat ? '❌ Sei fuori! Guarda come finisce' : `❌ ${esc(m.name)} è fuori`, until: now() + 2.5 }; }
     else if (m.type === 'lap' || m.type === 'finish') {

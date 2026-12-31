@@ -2,7 +2,7 @@
 import { N, STEP, TRACKS, setTrack, gridSlot, surprise, newSurprise } from './track.js';
 import { MAX_PLAYERS } from './comune/protocol.js';
 import { cleanLook } from './garage.js';
-import { CARS, LEVELS, BOOST, SPIN, makeCar, stepCar, collide, slipstream, drive, totalLength } from './physics.js';
+import { CARS, LEVELS, BOOST, SPIN, bestTyre, makeCar, stepCar, collide, slipstream, drive, totalLength } from './physics.js';
 
 export const MAX_CARS = MAX_PLAYERS; // auto in pista, tra giocatori e computer
 export const DT = 1 / 120;
@@ -50,7 +50,9 @@ export class Game {
     this.calm = 0; // prima di questo momento non ne esce un'altra
     this.teams = false; // due squadre, si sommano i punti
     this.mate = 1; // il compagno di chi ha creato la gara
-    this.meteo = 0; // 0 sole, 1 pioggia, 2 a caso
+    this.meteo = 0; // 0 sole, 1 pioggia, 2 a caso, 3 variabile
+    this.water = 0; // quanta acqua c'è in pista, da 0 a 1
+    this.sky = { to: 0, in: 0 }; // col tempo variabile: dove sta andando e quando cambia ancora
     this.rain = false;
     this.total = 0; // giri della gara in corso
     this.cups = 0; // quante gare ha il campionato (0 = gara singola)
@@ -80,7 +82,7 @@ export class Game {
     if (a.type === 'in') {
       const c = this.cars[seat];
       if (!c) return;
-      c.input = { s: clamp(a.s, -1, 1), g: a.g ? 1 : 0, b: a.b ? 1 : 0, t: a.t ? 1 : 0, m: Math.round(clamp(a.m, 0, 8)), p: a.p ? 1 : 0 };
+      c.input = { s: clamp(a.s, -1, 1), g: a.g ? 1 : 0, b: a.b ? 1 : 0, t: a.t ? 1 : 0, m: Math.round(clamp(a.m, 0, 8)), p: a.p ? 1 : 0, k: Math.round(clamp(a.k, 0, 5)) };
       c.ack = Math.max(0, Math.floor(Number(a.n) || 0));
       c.age = 0;
     } else if (a.type === 'look') { p.look = cleanLook(a.look); if (this.cars[seat]) this.cars[seat].look = p.look; }
@@ -103,7 +105,7 @@ export class Game {
     else if (a.type === 'aero' && this.phase === 'scelta') this.aero = !!a.on;
     else if (a.type === 'drs' && this.phase === 'scelta') this.drs = !!a.on;
     else if (a.type === 'nitro' && this.phase === 'scelta') this.nitro = !!a.on;
-    else if (a.type === 'meteo' && this.phase === 'scelta' && [0, 1, 2].includes(a.n)) this.meteo = a.n;
+    else if (a.type === 'meteo' && this.phase === 'scelta' && [0, 1, 2, 3].includes(a.n)) this.meteo = a.n;
     else if (a.type === 'go' && this.phase === 'scelta') { if (this.cups) this.startCup(); else this.startRace(); }
     else if (a.type === 'next' && this.phase === 'fine' && this.quali) this.startRace();
     else if (a.type === 'next' && this.phase === 'fine' && this.cup) {
@@ -169,7 +171,11 @@ export class Game {
     this.quali = this.qualify && !this.pole && list.length > 1;
     this.knock = this.elim && list.length > 1 && !this.quali;
     this.total = this.quali ? 1 : this.knock ? list.length - 1 : this.laps;
-    if (!this.pole) this.rain = this.meteo === 1 || (this.meteo === 2 && Math.random() < 0.5);
+    if (!this.pole) {
+      this.water = this.meteo === 1 || (this.meteo === 2 && Math.random() < 0.5) ? 1 : this.meteo === 3 && Math.random() < 0.3 ? 0.5 : 0;
+      this.sky = { to: this.water, in: 12 + Math.random() * 18 };
+    }
+    this.rain = this.water > 0.2;
     const gap = Math.max(4, Math.ceil((totalLength(this.kind) + 24) / STEP)); // i mezzi lunghi stanno più distanti
     const order = [...list].sort((a, b) => (this.players[a.seat] ? 1 : 0) - (this.players[b.seat] ? 1 : 0));
     const place = (e) => { const k = this.pole.indexOf(e.seat); return k < 0 ? 99 : k; };
@@ -177,7 +183,7 @@ export class Game {
     this.cars = list.map((e) => {
       const k = this.quali ? 0 : order.indexOf(e); // in qualifica partono tutti dallo stesso punto, senza toccarsi
       const c = makeCar(e.kind, gridSlot(k, gap));
-      return Object.assign(c, { look: this.players[e.seat]?.look, team: e.team || 0, dmg: this.damage && !this.quali, pits: this.pits, lastLap: this.total === 1, wet: this.rain, solo: this.quali, aero: this.aero, charge: this.nitro ? 1 : 0, color: e.color, name: e.name, input: { s: 0, g: 0, b: 0 }, ack: 0, age: 0, done: 0, lap: 0, lapStart: 0, mark: -Infinity, times: new Map(), last: 0, best: 0, bot: { base: [-28, 28, 0, 14, -14][e.seat], lane: 0, stuck: 0, back: 0 } });
+      return Object.assign(c, { look: this.players[e.seat]?.look, team: e.team || 0, dmg: this.damage && !this.quali, pits: this.pits, lastLap: this.total === 1, wet: this.water, tyre: this.pits ? bestTyre(this.water) : 0, solo: this.quali, aero: this.aero, charge: this.nitro ? 1 : 0, color: e.color, name: e.name, input: { s: 0, g: 0, b: 0 }, ack: 0, age: 0, done: 0, lap: 0, lapStart: 0, mark: -Infinity, times: new Map(), last: 0, best: 0, bot: { base: [-28, 28, 0, 14, -14][e.seat], lane: 0, stuck: 0, back: 0 } });
     });
     this.race++; // gara nuova: tutti azzerano la loro previsione
     this.rest = 0;
@@ -198,12 +204,29 @@ export class Game {
       this.countdown -= dt;
       // Partenza: si ricorda da quanto ognuno sta premendo il gas.
       for (const [i, c] of this.cars.entries()) if (this.human(i)) c.press = c.input.p ? c.press ?? this.countdown : null;
+      for (const [i, c] of this.cars.entries()) if (c.pits && this.human(i)) c.tyre = c.next = c.input.k || bestTyre(this.water);
       if (this.countdown <= 0) { this.phase = 'gara'; this.launch(); this.send('go'); } else if (Math.ceil(this.countdown) !== before) this.send('light');
       return;
     }
     if (this.phase !== 'gara' && this.phase !== 'fine') return;
     this.rest += dt;
     while (this.rest >= DT) { this.rest -= DT; this.tick(); }
+  }
+
+  /** Tempo variabile: ogni tanto il cielo cambia idea, e la pista si bagna o si asciuga piano. */
+  weather(dt) {
+    const S = this.sky;
+    S.in -= dt;
+    if (S.in <= 0) {
+      const next = [0, 0.5, 1].filter((w) => w !== S.to);
+      const to = next[Math.floor(Math.random() * next.length)];
+      this.outbox.push({ to: null, msg: { type: 'weather', up: to > S.to, to } });
+      S.to = to;
+      S.in = 22 + Math.random() * 25;
+    }
+    this.water += clamp(S.to - this.water, -0.07 * dt, 0.07 * dt);
+    this.rain = this.water > 0.2;
+    for (const c of this.cars) c.wet = this.water;
   }
 
   /** DRS: acceso per chi ha l'auto davanti a meno di un secondo. */
@@ -229,6 +252,7 @@ export class Game {
 
   tick() {
     this.clock += DT;
+    if (this.meteo === 3 && this.phase === 'gara') this.weather(DT);
     for (const c of this.cars) {
       if (!c.armed) continue;
       if (this.clock > LAUNCH.late) c.armed = false;
@@ -375,7 +399,7 @@ export class Game {
     const order = this.ranking(), gaps = this.gaps(order);
     return {
       phase: this.phase, race: this.race, laps: this.phase === 'scelta' ? this.laps : this.total, elim: this.elim, knock: this.phase !== 'scelta' && this.knock, meteo: this.meteo, qualify: this.qualify, quali: this.phase !== 'scelta' && this.quali, aero: this.aero, drs: this.drs, nitro: this.nitro, night: this.night, damage: this.damage, safety: this.safety, teams: this.teams, mate: this.mate, sides: this.phase === 'fine' ? this.sides : null,
-      pace: this.pace && { p: r(this.pace.p, 100), v: SAFETY.speed / STEP }, rain: this.phase !== 'scelta' && this.rain, kind: this.kind, track: this.track, seed: this.seed, level: this.level, bots: this.bots, pits: this.pits, countdown: this.phase === 'semaforo' ? Math.ceil(this.countdown) : 0,
+      pace: this.pace && { p: r(this.pace.p, 100), v: SAFETY.speed / STEP }, rain: this.phase !== 'scelta' && this.rain, water: r(this.water, 100), kind: this.kind, track: this.track, seed: this.seed, level: this.level, bots: this.bots, pits: this.pits, countdown: this.phase === 'semaforo' ? Math.ceil(this.countdown) : 0,
       cups: this.cups,
       cup: this.cup && {
         races: this.cup.races.length, done: this.cup.done,
@@ -388,8 +412,8 @@ export class Game {
       cars: this.cars.map((c, i) => ({
         kind: c.kind, color: c.color, name: c.name, gap: gaps[i] && (gaps[i].laps ? gaps[i] : { s: r(gaps[i].s, 10) }), auto: !this.human(i),
         x: r(c.x), y: r(c.y), a: r(c.a, 1000), vx: r(c.vx), vy: r(c.vy), w: r(c.w, 100), st: r(c.st, 100), i: c.i, prog: c.prog, surf: c.surf, z: c.z, ta: r(c.ta, 1000), tw: r(c.tw, 100), stress: r(c.stress, 100), crash: r(c.crash, 100), rolled: c.rolled, boost: c.boost, engine: c.engine,
-        look: c.look, team: c.team, dmg: c.dmg, hurt: r(c.hurt, 100), cap: Math.round(c.cap), wet: c.wet, out: c.out, solo: c.solo, aero: c.aero, draft: r(c.draft, 100), turbo: r(c.turbo, 100), charge: c.charge, gear: c.gear, drs: c.drs, stall: r(c.stall, 100), pits: c.pits, fuel: r(c.fuel, 1000), wear: r(c.wear, 1000), service: r(c.service, 100), served: c.served, lane: c.lane,
-        input: [r(c.input.s, 100), c.input.g, c.input.b, c.input.t ? 1 : 0, c.input.m || 0], ack: c.ack, age: r(c.age, 1000),
+        look: c.look, team: c.team, dmg: c.dmg, hurt: r(c.hurt, 100), cap: Math.round(c.cap), wet: r(Number(c.wet), 1000), tyre: c.tyre, next: c.next, out: c.out, solo: c.solo, aero: c.aero, draft: r(c.draft, 100), turbo: r(c.turbo, 100), charge: c.charge, gear: c.gear, drs: c.drs, stall: r(c.stall, 100), pits: c.pits, fuel: r(c.fuel, 1000), wear: r(c.wear, 1000), service: r(c.service, 100), served: c.served, lane: c.lane,
+        input: [r(c.input.s, 100), c.input.g, c.input.b, c.input.t ? 1 : 0, c.input.m || 0, c.input.k || 0], ack: c.ack, age: r(c.age, 1000),
         done: r(c.done, 100), lap: c.lap, lapStart: r(c.lapStart, 100), last: r(c.last, 100), best: r(c.best, 100),
       })),
     };
