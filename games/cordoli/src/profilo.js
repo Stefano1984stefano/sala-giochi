@@ -2,7 +2,7 @@
 const PREFIX = 'cordoli-pilota:';
 const store = () => { try { return globalThis.localStorage ?? null; } catch { return null; } };
 const keyOf = (name) => PREFIX + String(name).trim().toLowerCase();
-const blank = () => ({ gare: 0, vittorie: 0, podi: 0, coppe: 0, eliminazioni: 0, record: {}, amici: {}, trofei: [] });
+const blank = () => ({ gare: 0, vittorie: 0, podi: 0, coppe: 0, eliminazioni: 0, squadre: 0, record: {}, amici: {}, trofei: [] });
 
 /** I record di prima erano del telefono, senza nome: passano al primo pilota che si presenta. */
 function oldRecords(s) {
@@ -64,6 +64,7 @@ export function saveRace(view, seat, today = new Date(), s = store()) {
   if (rivals && place === 0) p.vittorie++;
   if (rivals && place < 3) p.podi++;
   if (view.knock && place === 0) p.eliminazioni++;
+  if (view.sides?.[0].team === view.results[place].team) p.squadre++;
   view.players.forEach((o, i) => {
     if (i === seat || !o.online || o.name === me.name) return;
     const other = view.results.findIndex((r) => r.i === i);

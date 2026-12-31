@@ -1,4 +1,4 @@
-# Cordoli Roventi (1.8.0)
+# Cordoli Roventi (1.9.0)
 
 Gare viste dall'alto, da 1 a 5 giocatori, ognuno sul suo telefono o PC. Percorso: `/cordoli/`.
 
@@ -15,6 +15,10 @@ Gare viste dall'alto, da 1 a 5 giocatori, ognuno sul suo telefono o PC. Percorso
 - Qualifica (a scelta): prima un giro contro il tempo, tutti insieme ma trasparenti e senza urti; il tempo decide la griglia. Nel campionato si fa prima di ogni gara.
 - Scia e turbo (a scelta, di solito attivi): dietro a un'altra auto si va più forte; il turbo si usa una volta a giro.
 - Fantasma: nel giro si vede in trasparenza il proprio giro record su quella pista e con quel mezzo (si può spegnere).
+- Squadre: 2 contro 2 (chi crea la gara sceglie il compagno), si sommano i punti. In cinque contano i due migliori di ogni squadra.
+- Gara di notte (a scelta): si vede bene solo dove arrivano i fari.
+- Danni (a scelta): i primi colpi non pesano, poi l'auto rallenta finché non si ferma ai box.
+- Safety car (a scelta): dopo un incidente grosso tutti in fila finché il gruppo è compatto. Non esce in qualifica, in eliminazione e a fine gara.
 - Meteo: sole, pioggia (meno presa, frenate più lunghe) o a caso a ogni gara.
 - Il nome scritto resta salvato. La bacheca raccoglie coppe, vittorie, podi, record e sfide con gli amici: è salvata sul telefono, una per ogni nome.
 - In gara si vede il distacco dall’auto davanti (▲) e da quella dietro (▼); in classifica il distacco dal primo.

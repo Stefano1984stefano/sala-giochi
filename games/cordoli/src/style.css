@@ -69,3 +69,6 @@ button.other { background: #262e58; color: #fff; font-size: 18px; }
 #pad #turbo { position: absolute; right: max(12px, env(safe-area-inset-right)); bottom: calc(clamp(72px, 21vw, 100px) + 28px + env(safe-area-inset-bottom)); width: 78px; height: 78px; font-size: 14px; font-weight: 900; background: #ff7a1fd9; border-color: #ffd23f; }
 #pad #turbo.empty { opacity: .35; } #pad #turbo[hidden] { display: none; }
 button.other.more { font-size: 14px; padding: 8px; }
+.sides { text-align: center; font-weight: 700; margin: 4px 0 10px; } .sides b { font-size: 22px; }
+.opts.modes { flex-wrap: wrap; } .opts.modes button { flex: 1 1 40%; }
+#gauges div[hidden] { display: none; }

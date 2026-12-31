@@ -84,6 +84,7 @@ function panel(html) {
 const opt = (a, label, on, extra = '') => `<button type="button" data-a='${JSON.stringify(a)}' class="${on ? 'on' : ''}" ${extra}>${label}</button>`;
 
 const METEO = ['☀️ Sole', '🌧️ Pioggia', '🎲 A caso'];
+const TEAM = ['', '🔵', '🟠'], TEAMS = ['', 'Squadra blu', 'Squadra arancio'];
 const stars = (n) => '★'.repeat(n) + '☆'.repeat(4 - n);
 function choiceHtml() {
   const boss = app.isHost(), me = view.players[seat];
@@ -98,21 +99,25 @@ function choiceHtml() {
     <div class="opts"><span>👻 Fantasma del tuo record</span>${opt({ local: 'fantasma', v: 'si' }, 'Sì', shadow)}${opt({ local: 'fantasma', v: 'no' }, 'No', !shadow)}</div>`;
   const stats = `<p class="sub"><b>${car.name}:</b> ${car.note}<br><span class="stat">Velocità ${stars(car.stars[0])} · Curve ${stars(car.stars[1])} · Freni ${stars(car.stars[2])}</span></p>`;
   const people = view.players.length, bots = view.grid.length - people;
-  const grid = view.grid.map((e) => `<li style="border-color:${PAINT[e.color]}">${esc(e.name)}${view.players[e.seat] ? '' : ' 🤖'}</li>`).join('');
+  const grid = view.grid.map((e) => `<li style="border-color:${PAINT[e.color]}">${view.teams ? `${TEAM[e.team]} ` : ''}${esc(e.name)}${view.players[e.seat] ? '' : ' 🤖'}</li>`).join('');
   const host = boss ? `${view.elim ? '' : `<div class="opts"><span>Giri</span>${LAPS.map((n) => opt({ type: 'laps', n }, n, view.laps === n)).join('')}</div>`}
       <div class="opts"><span>Meteo</span>${METEO.map((t, n) => opt({ type: 'meteo', n }, t, view.meteo === n)).join('')}</div>
-      <div class="opts"><span>Auto del computer</span>${Array.from({ length: MAX_CARS - people + 1 }, (_, n) => opt({ type: 'bots', n }, n || 'Nessuna', bots === n)).join('')}</div>
+      ${view.teams ? `<div class="opts"><span>Compagno di ${esc(view.players[0].name)}</span>${view.grid.slice(1).map((e) => opt({ type: 'mate', n: e.seat }, esc(e.name), e.team === 1)).join('')}</div>` : `<div class="opts"><span>Auto del computer</span>${Array.from({ length: MAX_CARS - people + 1 }, (_, n) => opt({ type: 'bots', n }, n || 'Nessuna', bots === n)).join('')}</div>`}
       <p class="sub">In pista: ${view.grid.length} auto su ${MAX_CARS}.</p>
       ${bots ? `<div class="opts"><span>Bravura</span>${LEVELS.map((l, n) => opt({ type: 'level', n }, l.name, view.level === n)).join('')}</div>` : ''}
       <button type="button" class="other more" data-a='{"local":"altro"}'>${more ? 'Meno opzioni ▲' : 'Altre opzioni ▼'}</button>
       ${more ? `${yes('qualify', '⏱ Qualifica', view.qualify)}${view.qualify ? '<p class="sub">Prima un giro contro il tempo: chi è più veloce parte davanti.</p>' : ''}
       ${yes('aero', '💨 Scia e turbo', view.aero)}${view.aero ? '<p class="sub">Dietro a un\'altra auto vai più forte. Il turbo si usa una volta a giro: pulsante TURBO, o tasto T.</p>' : ''}
+      ${yes('night', '🌙 Gara di notte', view.night)}${view.night ? '<p class="sub">Si vede bene solo dove arrivano i fari.</p>' : ''}
+      ${yes('damage', '🔧 Danni', view.damage)}${view.damage ? '<p class="sub">Troppi colpi e l\'auto rallenta: per ripararla passa ai box, a sinistra sul rettilineo.</p>' : ''}
+      ${yes('safety', '🚨 Safety car', view.safety)}${view.safety ? '<p class="sub">Dopo un incidente grosso tutti in fila dietro alla safety car, poi si riparte.</p>' : ''}
       ${yes('pits', '⛽ Soste ai box', view.pits)}${view.pits ? '<p class="sub">Gomme e benzina si consumano. Un pieno basta per circa 4 giri: la corsia dei box è a sinistra sul rettilineo.</p>' : ''}
       ${local}` : ''}`
-    : `<p class="sub">${view.elim ? 'Eliminazione' : `${view.laps} ${view.laps > 1 ? 'giri' : 'giro'}`} · ${METEO[view.meteo]}${view.qualify ? ' · con qualifica' : ''}${view.aero ? ' · scia e turbo' : ''} · ${view.pits ? 'con soste ai box' : 'senza soste'} · ${bots ? `${bots} auto del computer (${LEVELS[view.level].name})` : 'senza auto del computer'}</p>`;
+    : `<p class="sub">${view.elim ? 'Eliminazione' : `${view.teams ? 'A squadre · ' : ''}${view.laps} ${view.laps > 1 ? 'giri' : 'giro'}`} · ${METEO[view.meteo]}${view.qualify ? ' · con qualifica' : ''}${view.aero ? ' · scia e turbo' : ''}${view.night ? ' · di notte' : ''}${view.damage ? ' · danni' : ''}${view.safety ? ' · safety car' : ''} · ${view.pits ? 'con soste ai box' : 'senza soste'} · ${bots ? `${bots} auto del computer (${LEVELS[view.level].name})` : 'senza auto del computer'}</p>`;
   return `<div class="card"><h2>${boss ? 'Prepara la gara' : cup ? '🏆 Campionato' : `${TRACKS[view.track].name} · ${car.name}`}</h2>
-    ${boss ? `<div class="opts modes">${opt({ type: 'cup', n: 0 }, '🏁 Gara', !cup && !view.elim)}${opt({ type: 'cup', n: cup || CUPS[0] }, '🏆 Campionato', !!cup)}${opt({ type: 'elim' }, '❌ Eliminazione', view.elim)}</div>` : ''}
+    ${boss ? `<div class="opts modes">${opt({ type: 'cup', n: 0 }, '🏁 Gara', !cup && !view.elim && !view.teams)}${opt({ type: 'cup', n: cup || CUPS[0] }, '🏆 Campionato', !!cup)}${opt({ type: 'elim' }, '❌ Eliminazione', view.elim)}${opt({ type: 'teams' }, '👥 Squadre', view.teams)}</div>` : ''}
     ${boss && cup ? `<div class="opts"><span>Gare del campionato</span>${CUPS.map((n) => opt({ type: 'cup', n, x: 1 }, n, cup === n)).join('')}</div>` : ''}
+    ${view.teams ? `<p class="sub">Due contro due: si sommano i punti dei due compagni (${POINTS.slice(0, 4).join(', ')}).${view.grid.length > 4 ? ' In cinque contano i due migliori di ogni squadra.' : ''}</p>` : ''}
     ${view.elim ? `<p class="sub">A ogni giro l'ultimo è fuori: vince chi resta. ${view.grid.length > 1 ? `Con ${view.grid.length} auto dura al massimo ${view.grid.length - 1} giri.` : 'Servono almeno 2 auto: aggiungi un\'auto del computer.'}</p>` : ''}
     ${cup ? `<p class="sub">${cup} gare: a ogni gara pista e auto a caso, uguali per tutti. Punti: ${POINTS.join(', ')}. A pari punti vince chi ha meno secondi di distacco.</p>`
     : `<div class="cars tracks">${tracks}</div>${about}
@@ -147,9 +152,10 @@ function resultsHtml() {
       ${app.isHost() ? '<button type="button" class="go" data-a=\'{"type":"next"}\'>🏁 Alla gara!</button><button type="button" class="other" data-a=\'{"type":"again"}\'>Cambia gara</button>' : '<p class="sub">Aspetta il via di chi ha creato la gara…</p>'}</div>`;
   }
   if (view.cup) return cupHtml();
-  const rows = view.results.map((r, k) => `<li style="border-color:${PAINT[r.color]}"><b>${['🥇', '🥈', '🥉', '4°', '5°'][k]}</b> ${esc(r.name)}<span>${r.out ? `fuori al giro ${r.out}` : r.time ? time(r.time) : view.knock ? 'ancora in gara' : 'non arrivato'}<small>${k && r.time && !view.knock && view.results[0].time ? `distacco ${(r.time - view.results[0].time).toFixed(1)} s · ` : ''}giro migliore ${time(r.best)}</small></span></li>`).join('');
+  const rows = view.results.map((r, k) => `<li style="border-color:${PAINT[r.color]}"><b>${['🥇', '🥈', '🥉', '4°', '5°'][k]}</b> ${view.sides ? `${TEAM[r.team]} ` : ''}${esc(r.name)}<span>${view.sides ? `+${POINTS[k]} · ` : ''}${r.out ? `fuori al giro ${r.out}` : r.time ? time(r.time) : view.knock ? 'ancora in gara' : 'non arrivato'}<small>${k && r.time && !view.knock && view.results[0].time ? `distacco ${(r.time - view.results[0].time).toFixed(1)} s · ` : ''}giro migliore ${time(r.best)}</small></span></li>`).join('');
   const record = loadProfile(view.players[seat]?.name).record[`${view.track}-${view.kind}`];
-  return `<div class="card"><h2>${view.knock ? (view.results[0].i === seat ? '🏆 Hai resistito fino alla fine!' : `🏆 Vince ${esc(view.results[0].name)}!`) : '🏁 Classifica'}</h2><ul class="res">${rows}</ul>${record ? `<p class="sub">Il tuo record sul giro (${TRACKS[view.track].name}, ${CARS[view.kind].name}): ${time(record)}</p>` : ''}
+  const win = view.sides?.[0].team, sides = view.sides ? `<p class="sides">${view.sides.map((e) => `${TEAM[e.team]} ${TEAMS[e.team]} <b>${e.points}</b>`).join(' &nbsp; ')}</p>` : '';
+  return `<div class="card"><h2>${win ? (view.cars[seat]?.team === win ? '🏆 Ha vinto la tua squadra!' : `🏆 Vince la ${TEAMS[win].toLowerCase()}!`) : view.knock ? (view.results[0].i === seat ? '🏆 Hai resistito fino alla fine!' : `🏆 Vince ${esc(view.results[0].name)}!`) : '🏁 Classifica'}</h2>${sides}<ul class="res">${rows}</ul>${record ? `<p class="sub">Il tuo record sul giro (${TRACKS[view.track].name}, ${CARS[view.kind].name}): ${time(record)}</p>` : ''}
     ${app.isHost() ? '<button type="button" class="go" data-a=\'{"type":"restart"}\'>Rivincita</button><button type="button" class="other" data-a=\'{"type":"again"}\'>Cambia gara</button>' : '<p class="sub">Aspetta la rivincita…</p>'}</div>`;
 }
 function raceMenuHtml() {
@@ -225,14 +231,15 @@ function camera(dt, cars) {
 }
 
 function gauges(c) {
-  const on = !!c?.pits && !c.done;
+  const on = !!(c?.pits || c?.dmg) && !c.done;
   $('gauges').hidden = !on;
   if (!on) { note(c, ''); return; }
-  for (const [id, v] of [['fuel', c.fuel], ['tyres', 1 - c.wear]]) {
+  for (const [id, v, show] of [['fuel', c.fuel, c.pits], ['tyres', 1 - c.wear, c.pits], ['body', 1 - c.hurt, c.dmg]]) {
+    $(id).closest('div').hidden = !show;
     $(id).style.width = `${Math.round(v * 100)}%`;
     $(id).style.background = v > 0.45 ? '#4fe07c' : v > 0.2 ? '#ffd23f' : '#ff4d5e';
   }
-  note(c, c.service > 0 ? `🔧 Pit stop… ${Math.ceil(c.service)}` : c.fuel <= 0 ? '⛽ Sei a secco: ai box!' : c.fuel < 0.25 ? '⛽ Poca benzina: ai box!' : c.wear > 0.75 ? '🛞 Gomme finite: ai box!' : '');
+  note(c, c.service > 0 ? `🔧 Pit stop… ${Math.ceil(c.service)}` : c.hurt > 0.55 ? '🔧 Auto danneggiata: ai box!' : c.fuel <= 0 ? '⛽ Sei a secco: ai box!' : c.fuel < 0.25 ? '⛽ Poca benzina: ai box!' : c.wear > 0.75 ? '🛞 Gomme finite: ai box!' : '');
 }
 
 let boosting = false;
@@ -242,7 +249,7 @@ function note(c, text) {
   if (p && c.vx * p.tx + c.vy * p.ty < -60) wrongSince ||= now(); else wrongSince = 0;
   const trouble = c?.crash > 0 ? (c.rolled ? '💥 Ribaltato!' : '🌀 Testacoda!') : c?.stress > 0.3 || (CARS[c?.kind]?.trailer && Math.abs(Math.sin((c.a - c.ta) / 2)) > 0.47 && Math.hypot(c.vx, c.vy) > 170) ? '⚠️ Rallenta, sbanda!' : '';
   const last = view.knock && view.phase === 'gara' && c && !c.out && !c.done && view.order.filter((i) => !view.cars[i].out).at(-1) === seat;
-  put('note', (flash && now() < flash.until ? flash.text : '') || trouble || (wrongSince && now() - wrongSince > 0.8 ? '⚠️ Contromano!' : text)
+  put('note', (flash && now() < flash.until ? flash.text : '') || trouble || (view.pace ? '🚨 Safety car: in fila, piano' : '') || (wrongSince && now() - wrongSince > 0.8 ? '⚠️ Contromano!' : text)
     || (view.cup && view.phase === 'semaforo' ? `Gara ${view.cup.done + 1} di ${view.cup.races}<br>${TRACKS[view.track].name} · ${CARS[view.kind].name}` : '') || (last && view.clock > 5 ? '⚠️ Sei ultimo: rischi di uscire!' : ''));
 }
 const put = (id, html) => { const el = $(id); if (el.dataset.v !== html) { el.dataset.v = html; el.innerHTML = html; } };
@@ -309,7 +316,8 @@ function frame(stamp) {
   renderer.effects(cars, dt);
   const spook = ghostNow(cars, t);
   const lights = view.phase === 'semaforo' ? Math.max(0, 4 - view.countdown) : view.phase === 'gara' && view.clock < 2 ? -1 : 0;
-  renderer.draw(camera(dt, cars), cars, { time: t, lights, me: seat, base: baseScale(), rain: running && view.rain, ghost: spook });
+  renderer.draw(camera(dt, cars), cars, { time: t, lights, me: seat, base: baseScale(), rain: running && view.rain, ghost: spook,
+    night: running && view.night, pace: view.pace && { p: view.pace.p + view.pace.v * Math.min(0.3, t - viewAt) } });
   if (running) renderer.map($('map'), cars, seat);
   const me = cars[seat];
   if (me && (view.phase === 'gara' || view.phase === 'semaforo') && !view.cars[seat].done && !view.cars[seat].out) {
@@ -340,7 +348,7 @@ function boardHtml() {
   const friends = Object.entries(p.amici).sort((a, b) => b[1].v + b[1].s - a[1].v - a[1].s).slice(0, 12).map(([n, f]) => `<li>${esc(n)}<span>${f.v} – ${f.s}<small>davanti – dietro</small></span></li>`).join('');
   const cups = p.trofei.map((t) => `<li>🏆 Campionato di ${t.gare} gare<span>${t.punti} punti<small>${t.data.split('-').reverse().join('/')}</small></span></li>`).join('');
   return `<h2>Bacheca di ${esc(name)}</h2>
-    <div class="stats">${stat(p.coppe, '🏆 coppe')}${stat(p.vittorie, 'vittorie')}${stat(p.podi, 'podi')}${stat(p.eliminazioni, 'eliminazioni vinte')}${stat(p.gare, 'gare')}</div>
+    <div class="stats">${stat(p.coppe, '🏆 coppe')}${stat(p.vittorie, 'vittorie')}${stat(p.podi, 'podi')}${stat(p.eliminazioni, 'eliminazioni vinte')}${stat(p.squadre, 'vinte a squadre')}${stat(p.gare, 'gare')}</div>
     ${cups ? `<h3>Coppe</h3><ul class="res">${cups}</ul>` : ''}
     ${friends ? `<h3>Contro gli amici</h3><ul class="res">${friends}</ul>` : ''}
     <h3>Giri record</h3>${records ? `<ul class="res">${records}</ul>` : '<p class="sub">Ancora nessun giro: corri una gara!</p>'}
@@ -375,6 +383,7 @@ const app = startApp({
   onMessage(m) {
     if (m.type === 'light') sfx.light();
     else if (m.type === 'go') sfx.go();
+    else if (m.type === 'safety') { if (m.on) sfx.siren(); else { sfx.go(); flash = { text: '🟢 Pista libera, gas!', until: now() + 1.8 }; } }
     else if (m.type === 'out') { sfx.out(); flash = { text: m.seat === seat ? '❌ Sei fuori! Guarda come finisce' : `❌ ${esc(m.name)} è fuori`, until: now() + 2.5 }; }
     else if (m.type === 'lap' || m.type === 'finish') {
       const name = view?.players[seat]?.name;
