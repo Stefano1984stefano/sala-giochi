@@ -72,3 +72,8 @@ button.other.more { font-size: 14px; padding: 8px; }
 .sides { text-align: center; font-weight: 700; margin: 4px 0 10px; } .sides b { font-size: 22px; }
 .opts.modes { flex-wrap: wrap; } .opts.modes button { flex: 1 1 40%; }
 #gauges div[hidden] { display: none; }
+#trofei .shop { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
+#trofei .shop button { display: grid; justify-items: center; gap: 2px; background: #262e58; color: #fff; font-size: 12.5px; padding: 8px 4px; border: 2px solid transparent; }
+#trofei .shop button.on { border-color: #ffd23f; background: #34407a; } #trofei .shop i { font-style: normal; font-size: 22px; height: 28px; display: grid; place-items: center; } #trofei .shop .dot { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff8; } #trofei .shop small { opacity: .8; }
+#trofei .show { justify-content: center; } #trofei .show canvas { width: 46%; background: #454a5c; border-radius: 12px; }
+#trofei .deal { min-height: 52px; display: grid; place-items: center; } #trofei .buy { background: #ffd23f; color: #1b1b2f; } .coins { margin: 4px 0 8px; font-size: 18px; }

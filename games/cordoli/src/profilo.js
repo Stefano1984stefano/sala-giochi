@@ -1,8 +1,9 @@
 // La bacheca di ogni pilota: vittorie, coppe e record, salvati sul telefono sotto il suo nome.
+import { PRIZES } from './garage.js';
 const PREFIX = 'cordoli-pilota:';
 const store = () => { try { return globalThis.localStorage ?? null; } catch { return null; } };
 const keyOf = (name) => PREFIX + String(name).trim().toLowerCase();
-const blank = () => ({ gare: 0, vittorie: 0, podi: 0, coppe: 0, eliminazioni: 0, squadre: 0, record: {}, amici: {}, trofei: [] });
+const blank = () => ({ gare: 0, vittorie: 0, podi: 0, coppe: 0, eliminazioni: 0, squadre: 0, record: {}, amici: {}, trofei: [], monete: 30, garage: { look: [0, 0, 0], miei: [] } });
 
 /** I record di prima erano del telefono, senza nome: passano al primo pilota che si presenta. */
 function oldRecords(s) {
@@ -18,6 +19,8 @@ function oldRecords(s) {
 export function loadProfile(name, s = store()) {
   try {
     const saved = JSON.parse(s.getItem(keyOf(name)));
+    // Chi correva già prima del garage trova le monete delle sue gare.
+    if (saved && saved.monete === undefined) saved.monete = 30 + (saved.gare || 0) * 8 + (saved.vittorie || 0) * 5 + (saved.coppe || 0) * PRIZES.coppa;
     return saved ? { ...blank(), ...saved } : { ...blank(), record: oldRecords(s) };
   } catch { return blank(); }
 }
@@ -61,10 +64,11 @@ export function saveRace(view, seat, today = new Date(), s = store()) {
   if (!me || place < 0 || view.quali) return null;
   const p = loadProfile(me.name, s), rivals = view.results.length > 1;
   p.gare++;
+  p.guadagno = PRIZES.gara + (rivals ? PRIZES.posti[place] ?? 0 : 0) + (view.laps >= 3 && rivals ? PRIZES.lunga : 0);
   if (rivals && place === 0) p.vittorie++;
   if (rivals && place < 3) p.podi++;
-  if (view.knock && place === 0) p.eliminazioni++;
-  if (view.sides?.[0].team === view.results[place].team) p.squadre++;
+  if (view.knock && place === 0) { p.eliminazioni++; p.guadagno += PRIZES.eliminazione; }
+  if (view.sides && view.sides[0].team === view.results[place].team) { p.squadre++; p.guadagno += PRIZES.squadra; }
   view.players.forEach((o, i) => {
     if (i === seat || !o.online || o.name === me.name) return;
     const other = view.results.findIndex((r) => r.i === i);
@@ -75,7 +79,9 @@ export function saveRace(view, seat, today = new Date(), s = store()) {
   const cup = view.cup;
   if (cup && !cup.next && cup.table?.[0].seat === seat && cup.table.length > 1) {
     p.coppe++;
+    p.guadagno += PRIZES.coppa;
     p.trofei = [{ data: today.toISOString().slice(0, 10), gare: cup.races, punti: cup.table[0].points }, ...p.trofei].slice(0, 12);
   }
+  p.monete += p.guadagno;
   return saveProfile(me.name, p, s);
 }
