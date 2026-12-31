@@ -8,7 +8,7 @@ const ids = Object.keys(TRACKS);
 const kind = (id) => CARS.findIndex((c) => c.id === id);
 
 describe('le piste', () => {
-  it('sono otto, con Monaco, Suzuka, Zandvoort, Spa e Monza', () => expect(ids).toEqual(['autodromo', 'sterrato', 'ponte', 'monaco', 'suzuka', 'zandvoort', 'spa', 'monza']));
+  it('sono dieci', () => expect(ids).toEqual(['autodromo', 'sterrato', 'ponte', 'monaco', 'suzuka', 'zandvoort', 'spa', 'monza', 'interlagos', 'ovale']));
 
   it.each(ids)('%s: anello chiuso e tratti separati (tranne all’incrocio)', (id) => {
     setTrack(id);
@@ -151,7 +151,7 @@ it('Zandvoort: sulle sopraelevate si tiene di più', () => {
     return Math.hypot(c.vx - p.tx * 400, c.vy - p.ty * 400);
   };
   expect(lateral(true)).toBeGreaterThan(lateral(false) * 1.1);
-  expect(Object.keys(TRACKS).filter((id) => { setTrack(id); return TRACK.some((p) => p.bank); })).toEqual(['zandvoort']);
+  expect(Object.keys(TRACKS).filter((id) => { setTrack(id); return TRACK.some((p) => p.bank); })).toEqual(['zandvoort', 'ovale']);
 });
 
 it('Spa: è la pista più lunga, e ai box ci si ferma', () => {

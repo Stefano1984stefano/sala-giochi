@@ -1,9 +1,9 @@
-# Cordoli Roventi (1.7.0)
+# Cordoli Roventi (1.8.0)
 
 Gare viste dall'alto, da 1 a 5 giocatori, ognuno sul suo telefono o PC. Percorso: `/cordoli/`.
 
-- 8 piste: Autodromo (asfalto, curve larghe), Sterrato (tutta terra, tornanti stretti), Il Ponte (metà asfalto e metà terra, curve strette, con un cavalcavia dove si passa sopra e sotto).
-- Monaco (bandiera): stretta, tra mare, palazzi e tunnel, senza vie di fuga, guard-rail a filo strada. Suzuka (bandiera): veloce, con la forma a otto e il ponte sull'incrocio. Zandvoort (bandiera): stretta tra le dune, con Hugenholtz e Luyendyk sopraelevate (più presa). Spa (bandiera): la più lunga, nel bosco, con La Source, Raidillon e Kemmel. Monza (bandiera): rettilinei lunghissimi, chicane, Lesmo, Ascari e Parabolica. Sono versioni semplificate, non in scala.
+- 10 piste: Autodromo (asfalto, curve larghe), Sterrato (tutta terra, tornanti stretti), Il Ponte (metà asfalto e metà terra, curve strette, con un cavalcavia dove si passa sopra e sotto).
+- Monaco (bandiera): stretta, tra mare, palazzi e tunnel, senza vie di fuga, guard-rail a filo strada. Suzuka (bandiera): veloce, con la forma a otto e il ponte sull'incrocio. Zandvoort (bandiera): stretta tra le dune, con Hugenholtz e Luyendyk sopraelevate (più presa). Spa (bandiera): la più lunga, nel bosco, con La Source, Raidillon e Kemmel. Monza (bandiera): rettilinei lunghissimi, chicane, Lesmo, Ascari e Parabolica. Interlagos (bandiera): si gira verso sinistra, S di Senna e tornanti. Ovale: solo curve a sinistra, sopraelevate. Sono versioni semplificate, non in scala.
 - 8 mezzi, ogni gara di uno solo: F1 (la più veloce), F2, turismo, stock car, rally, turismo con roulotte, trattore, bilico (trattore e semirimorchio).
 - Sulla terra c'è meno presa: le auto derapano. La rally è quella che va meglio; F1 e F2 pattinano.
 - Roulotte e semirimorchio seguono il gancio: in curva tagliano all'interno. Troppo sterzo a tutta velocità su asfalto: ci si ribalta; troppo veloci sulla terra: testacoda. Dopo qualche secondo si riparte dritti.
@@ -12,12 +12,15 @@ Gare viste dall'alto, da 1 a 5 giocatori, ognuno sul suo telefono o PC. Percorso
 - A gara in corso chi l'ha creata ha il pulsante «Gara»: ricomincia da capo oppure torna alla scelta di pista e mezzo, senza scollegare gli altri. Le stesse due scelte sono anche dopo la classifica.
 - Campionato (3, 5 o 7 gare): a ogni gara pista e mezzo a caso, uguali per tutti e senza ripetizioni; di partenza 1 giro per gara. Punti 10, 7, 5, 3, 1; a pari punti vince chi ha la somma più bassa dei distacchi dal primo (al massimo 60 s a gara; per chi non è ancora arrivato il distacco è stimato). Alla fine podio con la coppa.
 - Eliminazione: a ogni giro l'ultimo è fuori, vince chi resta (con 5 auto, 4 giri). Chi è fuori guarda il primo.
+- Qualifica (a scelta): prima un giro contro il tempo, tutti insieme ma trasparenti e senza urti; il tempo decide la griglia. Nel campionato si fa prima di ogni gara.
+- Scia e turbo (a scelta, di solito attivi): dietro a un'altra auto si va più forte; il turbo si usa una volta a giro.
+- Fantasma: nel giro si vede in trasparenza il proprio giro record su quella pista e con quel mezzo (si può spegnere).
 - Meteo: sole, pioggia (meno presa, frenate più lunghe) o a caso a ogni gara.
 - Il nome scritto resta salvato. La bacheca raccoglie coppe, vittorie, podi, record e sfide con gli amici: è salvata sul telefono, una per ogni nome.
 - In gara si vede il distacco dall’auto davanti (▲) e da quella dietro (▼); in classifica il distacco dal primo.
 - A «Difficile» le auto del computer hanno un assetto da corsa (circa 12% in più) e stringono le curve.
 - Soste ai box: gomme che si consumano e benzina che cala. La corsia è a sinistra sul rettilineo di partenza.
-- Comandi: telefono ◀ ▶ e FRENO (acceleratore automatico o a mano); PC frecce o WASD, spazio per frenare.
+- Comandi: telefono ◀ ▶ e FRENO (acceleratore automatico o a mano); PC frecce o WASD, spazio per frenare, T o Maiusc per il turbo.
 - Grafica, suoni e musica fatti dal codice.
 
     npm ci

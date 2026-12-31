@@ -179,6 +179,9 @@ export function drawCar(g, c, num, { braking = false, steer = c.st ?? 0, time = 
   shadow(c.x, c.y, c.a, -T.len / 2 - 1, T.len + 2, T.wid);
   const flipped = c.crash > 0 && c.rolled;
   g.save(); g.translate(c.x, c.y); g.rotate(c.a);
+  if (c.turbo > 0) for (const [len, fill] of [[26 + Math.sin(time * 60) * 6, '#ff8a1f'], [14 + Math.sin(time * 47) * 4, '#fff3a0']]) { // fiammata del turbo
+    g.fillStyle = fill; g.beginPath(); g.moveTo(-T.len / 2, -5); g.lineTo(-T.len / 2 - len, 0); g.lineTo(-T.len / 2, 5); g.fill();
+  }
   wheels(g, c.kind, steer);
   body(g, c.kind, color, num);
   if (braking) {
@@ -217,6 +220,14 @@ export function flag(g, code, x, y, w) {
   else if (code === 'jp') { g.fillStyle = '#bc002d'; g.beginPath(); g.arc(x + w / 2, y + h / 2, h * 0.3, 0, 7); g.fill(); }
   else if (code === 'nl') { g.fillStyle = '#ae1c28'; g.fillRect(x, y, w, h / 3); g.fillStyle = '#21468b'; g.fillRect(x, y + (h * 2) / 3, w, h / 3); }
   else if (code === 'it') { g.fillStyle = '#009246'; g.fillRect(x, y, w / 3, h); g.fillStyle = '#ce2b37'; g.fillRect(x + (w * 2) / 3, y, w / 3, h); }
+  else if (code === 'br') {
+    g.fillStyle = '#009c3b'; g.fillRect(x, y, w, h);
+    g.fillStyle = '#ffdf00'; g.beginPath(); g.moveTo(x + w * 0.1, y + h / 2); g.lineTo(x + w / 2, y + h * 0.1); g.lineTo(x + w * 0.9, y + h / 2); g.lineTo(x + w / 2, y + h * 0.9); g.fill();
+    g.fillStyle = '#002776'; g.beginPath(); g.arc(x + w / 2, y + h / 2, h * 0.22, 0, 7); g.fill();
+  } else if (code === 'us') {
+    g.fillStyle = '#b22234'; for (let k = 0; k < 7; k += 2) g.fillRect(x, y + (h * k) / 7, w, h / 7);
+    g.fillStyle = '#3c3b6e'; g.fillRect(x, y, w * 0.42, (h * 4) / 7);
+  }
   else if (code === 'be') { ['#171a2b', '#fdda24', '#ef3340'].forEach((c, k) => { g.fillStyle = c; g.fillRect(x + (w * k) / 3, y, w / 3, h); }); }
   g.strokeStyle = '#171a2b'; g.lineWidth = Math.max(1, w / 24); g.strokeRect(x, y, w, h);
 }

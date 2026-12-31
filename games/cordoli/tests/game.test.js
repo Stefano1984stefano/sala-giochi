@@ -157,7 +157,7 @@ describe('campionato', () => {
       expect(v.results[0].gap).toBe(0);
       expect(v.results.every((r, p) => !p || r.gap >= v.results[p - 1].gap)).toBe(true);
       expect(v.clock).toBeGreaterThan(12); // gara vera, non finita subito
-      expect(v.results[1].gap).toBeGreaterThan(0);
+      expect(v.results.at(-1).gap).toBeGreaterThan(0); // i primi due possono arrivare insieme
       expect(v.cup.done).toBe(k + 1);
       expect(!!v.cup.next).toBe(k < 2);
       if (k === 2) {
