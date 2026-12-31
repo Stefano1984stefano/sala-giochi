@@ -3,6 +3,8 @@ import { ID, TRACK, N, WIDTH, KERB, WALL, PIT, WORLD, INFO, at, inPit, setTrack 
 import { CARS, trailerAt } from './physics.js';
 import { MAX_CARS } from './game.js';
 import { drawCar, flag, PAINT } from './art.js';
+import { boxSpots, ROCKET } from './pazzi.js';
+import { driftLevel } from './physics.js';
 
 const rnd = (seed) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 
@@ -327,7 +329,7 @@ export class Renderer {
     }
   }
 
-  draw(cam, cars, { time = 0, lights = 0, me = -1, base = 1, rain = false, ghost = null, night = false, pace = null } = {}) {
+  draw(cam, cars, { time = 0, lights = 0, me = -1, base = 1, rain = false, ghost = null, night = false, pace = null, pazzi = null } = {}) {
     const g = this.g, { width, height } = this.canvas;
     // La risoluzione dello sfondo segue la dimensione dello schermo, non lo zoom del momento.
     const res = Math.round(Math.max(0.15, base * 0.95) * 100) / 100;
@@ -370,9 +372,11 @@ export class Renderer {
       if (c.draft > 0.45) this.wind(g, d, time);
       drawCar(g, d, k + 1, { braking: !!c.input.b && (c.vx || c.vy) !== 0, time });
       g.globalAlpha = 1;
+      if (c.mad) this.madness(g, d, time);
       if (c.service > 0) this.crew(g, d.x, d.y, d.a, time);
     });
     skids(0);
+    if (pazzi) this.litter(g, pazzi, 0, time, seen);
     for (const p of art.crowd) {
       if (!seen(p.x, p.y)) continue;
       const hop = Math.max(0, Math.sin(time * 5 + p.f)) * 3;
@@ -385,7 +389,7 @@ export class Renderer {
     if (ghost && seen(ghost.x, ghost.y)) { g.save(); g.globalAlpha = 0.38; drawCar(g, { ...ghost, ta: ghost.a, crash: 0, st: 0 }, '★'); g.restore(); }
     if (pace) this.safetyCar(g, pace.p, time, 0);
     vehicles(0);
-    if (art.bridge) { this.drawBridge(g); skids(1); }
+    if (art.bridge) { this.drawBridge(g); skids(1); if (pazzi) this.litter(g, pazzi, 1, time, seen); }
     if (pace) this.safetyCar(g, pace.p, time, 1);
     vehicles(1);
     if (art.tunnel) this.drawTunnel(g, seen);
@@ -420,6 +424,48 @@ export class Renderer {
   }
 
   /** La notte: un velo scuro, bucato da fari e lampioni. Si disegna in piccolo, così non pesa. */
+  /** Kart Pazzi: casse, macchie d'olio e razzi. */
+  litter(g, P, z, time, seen) {
+    for (const [x, y, oz] of P.oils) {
+      if (oz !== z || !seen(x, y)) continue;
+      g.fillStyle = 'rgba(12,10,20,.85)';
+      for (const [dx, dy, r] of [[0, 0, 15], [11, 7, 9], [-10, 8, 7], [4, -11, 8]]) { g.beginPath(); g.arc(x + dx, y + dy, r, 0, 7); g.fill(); }
+      g.fillStyle = 'rgba(160,120,255,.55)'; g.beginPath(); g.arc(x - 4, y - 4, 4, 0, 7); g.fill();
+    }
+    boxSpots().forEach((b, k) => {
+      if (b.z !== z || P.taken & (1 << k) || !seen(b.x, b.y)) return;
+      g.save(); g.translate(b.x, b.y); g.rotate(Math.sin(time * 2 + k) * 0.35);
+      g.fillStyle = `hsl(${(time * 90 + k * 47) % 360} 85% 55%)`; g.strokeStyle = '#fff'; g.lineWidth = 3;
+      g.beginPath(); g.roundRect(-12, -12, 24, 24, 5); g.fill(); g.stroke();
+      g.fillStyle = '#fff'; g.font = '900 17px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', 0, 1);
+      g.restore();
+    });
+    for (const [x0, y0, a, sz] of P.shots) {
+      const x = x0 + Math.cos(a) * ROCKET * P.age, y = y0 + Math.sin(a) * ROCKET * P.age;
+      if (sz !== z || !seen(x, y)) continue;
+      g.save(); g.translate(x, y); g.rotate(a);
+      g.fillStyle = '#ffb020'; g.beginPath(); g.moveTo(-12, -5); g.lineTo(-28 - Math.sin(time * 50) * 6, 0); g.lineTo(-12, 5); g.fill();
+      g.fillStyle = '#f4f4f8'; g.beginPath(); g.roundRect(-14, -6, 24, 12, 4); g.fill();
+      g.fillStyle = '#ff3b4d'; g.beginPath(); g.moveTo(10, -6); g.lineTo(20, 0); g.lineTo(10, 6); g.fill(); g.fillRect(-15, -10, 6, 20);
+      g.restore();
+    }
+  }
+  /** Scintille della derapata e bolla dello scudo. */
+  madness(g, c, time) {
+    const level = driftLevel(c.drift);
+    if (level) {
+      g.fillStyle = ['#5fd4ff', '#ff9a3c', '#c070ff'][level - 1];
+      for (const side of [-1, 1]) for (let k = 0; k < 3; k++) {
+        const back = 14 + ((time * 90 + k * 7) % 18), out = side * (12 + ((time * 55 + k * 5) % 9));
+        g.beginPath(); g.arc(c.x - Math.cos(c.a) * back - Math.sin(c.a) * out, c.y - Math.sin(c.a) * back + Math.cos(c.a) * out, 3.2, 0, 7); g.fill();
+      }
+    }
+    if (c.shield > 0) {
+      g.strokeStyle = `rgba(120,220,255,${0.6 + Math.sin(time * 9) * 0.25})`; g.lineWidth = 4;
+      g.beginPath(); g.arc(c.x, c.y, 28, 0, 7); g.stroke();
+    }
+  }
+
   dark(cars, seen, pace, cam) {
     const g = this.g, { width, height } = this.canvas, k = 0.25;
     const veil = (this.veil ??= document.createElement('canvas')), w = Math.ceil(width * k), h = Math.ceil(height * k);

@@ -93,3 +93,4 @@ button.other.more { font-size: 14px; padding: 8px; }
 #pick button.fitted { outline: 2px solid #fff; outline-offset: 1px; }
 @media (orientation: landscape) and (max-height: 500px) { #pick { left: 50%; transform: translateX(-50%); top: calc(48px + env(safe-area-inset-top)); } }
 @media (orientation: portrait) { #note { top: 34%; } #lights { top: 41%; } }
+#pad #turbo.item { font-size: 36px; }

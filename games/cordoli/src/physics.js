@@ -80,7 +80,7 @@ export const totalLength = (kind) => { const T = CARS[kind], R = T.trailer; retu
 export function makeCar(kind, slot) {
   return { kind, x: slot.x, y: slot.y, a: slot.a, vx: 0, vy: 0, w: 0, st: 0, i: slot.i, prog: slot.prog, slip: 0, surf: 'asfalto', hit: 0, z: 0,
     ta: slot.a, tw: 0, stress: 0, crash: 0, rolled: false, boost: 1, engine: 1,
-    bang: 0, dmg: false, hurt: 0, cap: 0, wet: false, out: 0, solo: false, aero: false, draft: 0, turbo: 0, charge: 0, gear: 1, stall: 0, drs: false, pits: false, fuel: 1, wear: 0, service: 0, served: false, lane: false, tyre: 0, next: 0 };
+    bang: 0, dmg: false, hurt: 0, cap: 0, wet: false, out: 0, solo: false, aero: false, draft: 0, turbo: 0, charge: 0, gear: 1, stall: 0, drs: false, pits: false, fuel: 1, wear: 0, service: 0, served: false, lane: false, tyre: 0, next: 0, mad: false, drift: 0, shield: 0, item: '', used: 0 };
 }
 
 /** Il punto del gancio e il centro del rimorchio. */
@@ -147,6 +147,7 @@ export function stepCar(c, input, dt) {
   const want = clamp(input.s || 0, -1, 1);
   const rate = Math.abs(want) < Math.abs(c.st) || want * c.st < 0 ? 11 : 6.5;
   c.st += clamp(want - c.st, -rate * dt, rate * dt);
+  if (c.mad) drifting(c, input, dt);
 
   let fx = Math.cos(c.a), fy = Math.sin(c.a);
   const speed = Math.abs(c.vx * fx + c.vy * fy);
@@ -203,6 +204,19 @@ export function stepCar(c, input, dt) {
   if (c.wall && (input.g || input.b) && vf < 160) c.a = wrapAngle(c.a + clamp(wrapAngle(TRACK[c.i].a - c.a), -1.8 * dt, 1.8 * dt));
   if (c.pits) wear(c, input, Math.abs(vf), dt);
   if (c.pits || c.dmg) pitStop(c);
+}
+
+/** Kart Pazzi, turbo in derapata: più si tiene la curva, più forte è la spinta quando si raddrizza. */
+export const DRIFT = [[1.6, 1.4], [1, 0.9], [0.55, 0.5]]; // [secondi di curva, secondi di turbo]
+export const driftLevel = (d) => { const k = DRIFT.findIndex(([need]) => Math.abs(d) >= need); return k < 0 ? 0 : DRIFT.length - k; };
+function drifting(c, input, dt) {
+  const fast = Math.hypot(c.vx, c.vy) > 200;
+  if (fast && !input.b && Math.abs(c.st) > 0.6 && c.drift * c.st >= 0) { c.drift += Math.sign(c.st) * dt; return; }
+  if (!fast || input.b) { c.drift = 0; return; }
+  if (Math.abs(c.st) > 0.25 && c.drift * c.st > 0) return; // ancora in curva
+  const level = driftLevel(c.drift);
+  if (level) c.turbo = Math.max(c.turbo, DRIFT[DRIFT.length - level][1]);
+  c.drift = 0;
 }
 
 /** Il rimorchio: segue il gancio; troppa forza in curva e la coda parte per conto suo. */
