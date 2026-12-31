@@ -51,3 +51,13 @@ button.go { position: sticky; bottom: -8px; z-index: 1; box-shadow: 0 -6px 14px 
 button.other { background: #262e58; color: #fff; font-size: 18px; }
 .card.menu { width: min(100%, 340px); } .card.menu button.go { position: static; box-shadow: none; }
 .card.menu > *, .card > button.other { grid-column: 1 / -1; }
+.card h3 { margin: 4px 0 0; font-size: 16px; }
+.podium { display: flex; justify-content: center; align-items: flex-end; gap: 8px; margin-top: 6px; }
+.podium div { flex: 1; max-width: 120px; min-width: 0; display: flex; flex-direction: column; align-items: center; }
+.podium i { font-style: normal; font-size: 34px; line-height: 1.1; } .podium .p1 i { font-size: 76px; animation: coppa 1.6s ease-in-out infinite alternate; }
+.podium b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.podium em { width: 100%; border-radius: 10px 10px 0 0; font-style: normal; font-weight: 900; font-size: 26px; color: #171a2b; padding-top: 6px; }
+.podium .p1 em { height: 92px; } .podium .p2 em { height: 64px; } .podium .p3 em { height: 46px; }
+@keyframes coppa { from { transform: rotate(-5deg); } to { transform: rotate(5deg) scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .podium .p1 i { animation: none; } }
+.card h3, .card .podium { grid-column: 1 / -1; }
