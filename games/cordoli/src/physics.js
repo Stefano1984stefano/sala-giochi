@@ -45,7 +45,7 @@ export const totalLength = (kind) => { const T = CARS[kind], R = T.trailer; retu
 export function makeCar(kind, slot) {
   return { kind, x: slot.x, y: slot.y, a: slot.a, vx: 0, vy: 0, w: 0, st: 0, i: slot.i, prog: slot.prog, slip: 0, surf: 'asfalto', hit: 0, z: 0,
     ta: slot.a, tw: 0, stress: 0, crash: 0, rolled: false, boost: 1,
-    wet: false, out: 0, solo: false, aero: false, draft: 0, turbo: 0, charge: 0, pits: false, fuel: 1, wear: 0, service: 0, served: false, lane: false };
+    bang: 0, dmg: false, hurt: 0, cap: 0, wet: false, out: 0, solo: false, aero: false, draft: 0, turbo: 0, charge: 0, pits: false, fuel: 1, wear: 0, service: 0, served: false, lane: false };
 }
 
 /** Il punto del gancio e il centro del rimorchio. */
@@ -77,6 +77,9 @@ export function slipstream(cars, dt) {
   }
 }
 
+/** Danni: i primi colpi non si sentono, poi l'auto perde fino a un terzo della velocità. */
+export const limp = (c) => (c.dmg ? Math.max(0, c.hurt - 0.3) * 0.48 : 0);
+
 export function stepCar(c, input, dt) {
   if (c.out) return; // eliminata: non è più in pista
   const T = CARS[c.kind], S = SURFACES[c.surf];
@@ -84,7 +87,7 @@ export function stepCar(c, input, dt) {
   if (c.service > 0) {
     c.vx = c.vy = c.w = c.st = c.slip = 0;
     c.service = Math.max(0, c.service - dt);
-    if (!c.service) { c.fuel = 1; c.wear = 0; }
+    if (!c.service) { c.fuel = 1; c.wear = 0; c.hurt = 0; }
     return;
   }
   // Testacoda o ribaltamento: si striscia fino a fermarsi, poi si riparte dritti.
@@ -102,7 +105,7 @@ export function stepCar(c, input, dt) {
   }
   if (input.t && c.charge && c.aero) { c.charge = 0; c.turbo = TURBO; }
   c.turbo = Math.max(0, c.turbo - dt);
-  const push = 1 + DRAFT * c.draft + (c.turbo > 0 ? 0.14 : 0); // scia e turbo: solo motore, non tenuta
+  const push = 1 - limp(c) + DRAFT * c.draft + (c.turbo > 0 ? 0.14 : 0); // scia e turbo: solo motore, non tenuta
   const want = clamp(input.s || 0, -1, 1);
   const rate = Math.abs(want) < Math.abs(c.st) || want * c.st < 0 ? 11 : 6.5;
   c.st += clamp(want - c.st, -rate * dt, rate * dt);
@@ -131,6 +134,7 @@ export function stepCar(c, input, dt) {
 
   let top = T.vmax * (c.surf === 'terra' ? S.top * Math.min(1, 0.55 + T.dirt / 2) : S.top) * c.boost * push;
   if (c.lane) top = Math.min(top, PIT.limit);
+  if (c.cap) top = Math.min(top, c.cap); // dietro alla safety car
   if (c.pits && c.fuel <= 0) top = Math.min(top, 190); // a secco: si arriva piano ai box
   if (input.b) {
     if (vf > 4) vf = Math.max(0, vf - T.brake * c.boost * Math.max(0.55, G) * dt);
@@ -150,6 +154,7 @@ export function stepCar(c, input, dt) {
   // Contro le barriere il mezzo si raddrizza da solo verso il senso di marcia: nessuno resta incastrato.
   if (c.wall && (input.g || input.b) && vf < 160) c.a = wrapAngle(c.a + clamp(wrapAngle(TRACK[c.i].a - c.a), -1.8 * dt, 1.8 * dt));
   if (c.pits) wear(c, input, Math.abs(vf), dt);
+  if (c.pits || c.dmg) pitStop(c);
 }
 
 /** Il rimorchio: segue il gancio; troppa forza in curva e la coda parte per conto suo. */
@@ -177,9 +182,11 @@ function wear(c, input, speed, dt) {
   const laps = (speed * dt) / (N * STEP);
   c.wear = Math.min(1, c.wear + (laps / TYRE_LAPS) * (1 + c.slip * (c.surf === 'terra' ? 0.5 : 2)));
   c.fuel = Math.max(0, c.fuel - (laps / FUEL_LAPS) * (input.g ? 1.08 : 0.45));
+}
+function pitStop(c) {
   if (!c.lane) { c.served = false; return; }
   const j = along(c.i);
-  if (!c.served && j >= PIT.stop + 5 && j <= PIT.stop + 19 && (c.fuel < 0.93 || c.wear > 0.07)) { c.service = PIT.time; c.served = true; }
+  if (!c.served && j >= PIT.stop + 5 && j <= PIT.stop + 19 && (c.fuel < 0.93 || c.wear > 0.07 || c.hurt > 0.05)) { c.service = PIT.time; c.served = true; }
 }
 
 /** Dove sta il mezzo: avanzamento, superficie e barriere. */
@@ -208,6 +215,7 @@ export function place(c) {
       c.vx -= p.nx * side * vn * 1.3; c.vy -= p.ny * side * vn * 1.3;
       c.vx *= 0.92; c.vy *= 0.92;
       if (vn > 90) c.hit = 1;
+      c.bang = Math.max(c.bang || 0, vn);
     }
   }
   c.surf = surfaceAt(i, d);
@@ -252,6 +260,7 @@ export function collide(cars) {
           const j = closing * 1.25;
           p.vx -= nx * j * wp; p.vy -= ny * j * wp; q.vx += nx * j * wq; q.vy += ny * j * wq;
           if (closing > 60) p.hit = q.hit = 1;
+          p.bang = Math.max(p.bang || 0, closing); q.bang = Math.max(q.bang || 0, closing);
         }
       }
     }
@@ -274,7 +283,7 @@ export function drive(c, others, level, dt) {
   if (c.service > 0 || c.crash > 0) return { s: 0, g: 1, b: 0 };
   // Il robot decide prima del rettilineo se fermarsi.
   const j = along(c.i);
-  if (c.pits && !c.lastLap && j > PIT.from - 45 && j < PIT.from && (c.fuel < 0.34 || c.wear > 0.62)) m.pit = true;
+  if ((c.pits || c.dmg) && !c.lastLap && j > PIT.from - 45 && j < PIT.from && (c.fuel < 0.34 || c.wear > 0.62 || c.hurt > 0.55)) m.pit = true;
   if (m.pit && (c.served || (j > PIT.stop + 19 && j < PIT.to + 20))) m.pit = false;
   let base = m.base ?? 0;
   if (L.line && !R) {
@@ -295,8 +304,8 @@ export function drive(c, others, level, dt) {
   const look = at(c.i + (70 + Math.max(0, v) * 0.26) / STEP);
   const aim = wrapAngle(Math.atan2(look.y + look.ny * m.lane - c.y, look.x + look.nx * m.lane - c.x) - c.a);
 
-  const flat = T.vmax * L.top * c.boost * (c.turbo > 0 ? 1.12 : 1 + DRAFT * c.draft);
-  let target = flat;
+  const flat = T.vmax * L.top * c.boost * (1 - limp(c)) * (c.turbo > 0 ? 1.12 : 1 + DRAFT * c.draft);
+  let target = c.cap ? Math.min(flat, c.cap + 15) : flat;
   if (m.pit && j > PIT.from - 25 && j < PIT.to) target = Math.min(target, PIT.limit);
   for (let k = 0; k < 56; k++) {
     const p = at(c.i + k), bend = Math.abs(p.k);

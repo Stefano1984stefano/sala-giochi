@@ -9,6 +9,7 @@ export const LIGHTS = 4; // secondi del semaforo
 export const LAPS = [1, 3, 5, 10];
 export const CUPS = [3, 5, 7]; // gare di un campionato
 export const POINTS = [10, 7, 5, 3, 1]; // dal primo al quinto
+const SAFETY = { bang: 270, speed: 230, min: 6, max: 16, every: 25 }; // quando esce la safety car, quanto va piano e quanto resta
 const MAX_GAP = 60; // un ritiro non pesa all'infinito sulla somma dei distacchi
 const MARK = 4; // ogni quanti campioni di pista si prende il tempo, per i distacchi
 const BOT_NAMES = ['Turbo', 'Saetta', 'Fulmine', 'Razzo'];
@@ -36,6 +37,13 @@ export class Game {
     this.quali = false; // si sta correndo la qualifica
     this.pole = null; // i posti in ordine di partenza, dopo la qualifica
     this.aero = true; // scia e turbo
+    this.night = false; // gara di notte, con i fari
+    this.damage = false; // troppi colpi e l'auto rallenta, finché non passa ai box
+    this.safety = false; // safety car dopo gli incidenti grossi
+    this.pace = null; // la safety car in pista: { p: metri dal via, t: da quanti secondi }
+    this.calm = 0; // prima di questo momento non ne esce un'altra
+    this.teams = false; // due squadre, si sommano i punti
+    this.mate = 1; // il compagno di chi ha creato la gara
     this.meteo = 0; // 0 sole, 1 pioggia, 2 a caso
     this.rain = false;
     this.total = 0; // giri della gara in corso
@@ -79,8 +87,11 @@ export class Game {
     else if (a.type === 'cup' && this.phase === 'scelta' && (a.n === 0 || CUPS.includes(a.n))) {
       if (a.n && !this.cups) this.laps = 1; // gare brevi, ma i giri si possono cambiare
       this.cups = a.n;
-      this.elim = false;
-    } else if (a.type === 'elim' && this.phase === 'scelta') { this.elim = true; this.cups = 0; }
+      this.elim = this.teams = false;
+    } else if (a.type === 'elim' && this.phase === 'scelta') { this.elim = true; this.teams = false; this.cups = 0; }
+    else if (a.type === 'teams' && this.phase === 'scelta') { this.teams = true; this.elim = false; this.cups = 0; }
+    else if (a.type === 'mate' && this.phase === 'scelta' && Number.isInteger(a.n) && a.n > 0 && a.n < MAX_CARS) this.mate = a.n;
+    else if (['night', 'damage', 'safety'].includes(a.type) && this.phase === 'scelta') this[a.type] = !!a.on;
     else if (a.type === 'qualify' && this.phase === 'scelta') this.qualify = !!a.on;
     else if (a.type === 'aero' && this.phase === 'scelta') this.aero = !!a.on;
     else if (a.type === 'meteo' && this.phase === 'scelta' && [0, 1, 2].includes(a.n)) this.meteo = a.n;
@@ -99,13 +110,14 @@ export class Game {
     const used = new Set(this.players.map((p) => p.color));
     const free = [0, 1, 2, 3, 4, 5].filter((c) => !used.has(c));
     if (this.cup) return this.cupGrid(used, free);
-    const n = Math.min(MAX_CARS, this.players.length + this.bots);
+    const n = this.teams ? Math.max(4, this.players.length) : Math.min(MAX_CARS, this.players.length + this.bots); // a squadre si è almeno in 4
     let bot = 0;
     // I robot partono davanti, i giocatori dietro: c'è subito qualcuno da superare.
     return Array.from({ length: n }, (_, i) => {
       const p = this.players[i];
-      return p ? { kind: this.kind, color: p.color, name: p.name, seat: i }
-        : { kind: this.kind, color: free[bot], name: BOT_NAMES[bot++], seat: i };
+      const team = this.teams ? (i === 0 || i === (this.mate < n ? this.mate : 1) ? 1 : 2) : 0;
+      return p ? { kind: this.kind, color: p.color, name: p.name, seat: i, team }
+        : { kind: this.kind, color: free[bot], name: BOT_NAMES[bot++], seat: i, team };
     });
   }
 
@@ -154,7 +166,7 @@ export class Game {
     this.cars = list.map((e) => {
       const k = this.quali ? 0 : order.indexOf(e); // in qualifica partono tutti dallo stesso punto, senza toccarsi
       const c = makeCar(e.kind, gridSlot(k, gap));
-      return Object.assign(c, { pits: this.pits, lastLap: this.total === 1, wet: this.rain, solo: this.quali, aero: this.aero, charge: this.aero ? 1 : 0, color: e.color, name: e.name, input: { s: 0, g: 0, b: 0 }, ack: 0, age: 0, done: 0, lap: 0, lapStart: 0, mark: -Infinity, times: new Map(), last: 0, best: 0, bot: { base: [-28, 28, 0, 14, -14][e.seat], lane: 0, stuck: 0, back: 0 } });
+      return Object.assign(c, { team: e.team || 0, dmg: this.damage && !this.quali, pits: this.pits, lastLap: this.total === 1, wet: this.rain, solo: this.quali, aero: this.aero, charge: this.aero ? 1 : 0, color: e.color, name: e.name, input: { s: 0, g: 0, b: 0 }, ack: 0, age: 0, done: 0, lap: 0, lapStart: 0, mark: -Infinity, times: new Map(), last: 0, best: 0, bot: { base: [-28, 28, 0, 14, -14][e.seat], lane: 0, stuck: 0, back: 0 } });
     });
     this.race++; // gara nuova: tutti azzerano la loro previsione
     this.rest = 0;
@@ -163,6 +175,8 @@ export class Game {
     this.clock = 0;
     this.results = null;
     this.firstDone = 0;
+    this.pace = null;
+    this.calm = 3;
   }
 
   step(dt) {
@@ -193,11 +207,50 @@ export class Game {
       stepCar(c, input, DT);
     }
     collide(this.cars);
+    this.bangs();
+    if (this.pace) this.lead();
     for (const [i, c] of this.cars.entries()) if (!c.out) this.count(i, c);
     if (this.phase !== 'gara') return;
     if (this.knock) this.knockOut();
     const waiting = this.cars.some((c, i) => this.human(i) && !c.done && !c.out);
     if (!waiting || (this.firstDone && this.clock - this.firstDone > 30)) this.finish();
+  }
+
+  /** I colpi di questo istante: danni alle auto e, se il botto è grosso, safety car. */
+  bangs() {
+    for (const c of this.cars) {
+      const hard = c.bang || 0, big = hard > SAFETY.bang || (c.crash > 0 && !c.crashed);
+      c.crashed = c.crash > 0;
+      c.bang = 0;
+      if (c.out || c.done) continue;
+      if (c.dmg && hard > 110) c.hurt = Math.min(1, c.hurt + Math.min(0.3, (hard - 60) / 1300));
+      if (big) this.callSafety();
+    }
+  }
+  callSafety() {
+    if (!this.safety || this.pace || this.phase !== 'gara' || this.quali || this.knock || this.firstDone || this.clock < this.calm || this.cars.length < 2) return;
+    const first = this.cars[this.ranking()[0]];
+    if (first.prog < 0 || first.prog > (this.total - 0.6) * N) return; // a fine gara non conviene
+    this.pace = { p: first.prog + 16, t: 0 };
+    this.outbox.push({ to: null, msg: { type: 'safety', on: true } });
+  }
+  /** Tutti in fila dietro alla safety car, finché il gruppo non è compatto. */
+  lead() {
+    const S = this.pace, row = totalLength(this.kind) + 46;
+    S.t += DT;
+    S.p += (SAFETY.speed * DT) / STEP;
+    const line = this.ranking().map((i) => this.cars[i]).filter((c) => !c.out && !c.done);
+    let together = true;
+    line.forEach((c, k) => {
+      const late = (S.p - c.prog) * STEP - 150 - k * row; // quanto è lontana dal suo posto in fila
+      c.cap = Math.max(90, SAFETY.speed + late * (late > 0 ? 0.9 : 0.5));
+      if (late > 260 && !c.service && !c.lane) together = false;
+    });
+    if ((S.t > SAFETY.min && together) || S.t > SAFETY.max || this.firstDone) {
+      this.pace = null; this.calm = this.clock + SAFETY.every;
+      for (const c of this.cars) c.cap = 0;
+      this.outbox.push({ to: null, msg: { type: 'safety', on: false } });
+    }
   }
 
   /** Eliminazione: quando tutti gli altri hanno finito il giro, chi resta è fuori. */
@@ -253,6 +306,8 @@ export class Game {
 
   finish() {
     this.phase = 'fine';
+    this.pace = null;
+    for (const c of this.cars) c.cap = 0;
     // Chi non è ancora arrivato: il tempo si stima dalla strada fatta fin qui.
     const goal = this.total * N, time = (c) => c.done || Math.max(this.clock, (this.clock * goal) / Math.max(1, c.prog));
     const order = this.ranking(), first = time(this.cars[order[0]]);
@@ -265,14 +320,20 @@ export class Game {
       });
       this.cup.done++;
     }
-    this.results = order.map((i) => ({ i, gap: gap(i), out: this.cars[i].out, name: this.cars[i].name, color: this.cars[i].color, time: this.cars[i].done, best: this.cars[i].best }));
+    // A squadre contano i due migliori di ognuna: vale anche in cinque.
+    this.sides = !this.teams || this.quali ? null : [1, 2].map((team) => {
+      const places = order.map((i, k) => (this.cars[i].team === team ? k : -1)).filter((k) => k >= 0).slice(0, 2);
+      return { team, points: places.reduce((n, k) => n + POINTS[k], 0) };
+    }).sort((a, b) => b.points - a.points);
+    this.results = order.map((i) => ({ i, team: this.cars[i].team, gap: gap(i), out: this.cars[i].out, name: this.cars[i].name, color: this.cars[i].color, time: this.cars[i].done, best: this.cars[i].best }));
   }
 
   view() {
     const r = (v, d = 10) => Math.round(v * d) / d;
     const order = this.ranking(), gaps = this.gaps(order);
     return {
-      phase: this.phase, race: this.race, laps: this.phase === 'scelta' ? this.laps : this.total, elim: this.elim, knock: this.phase !== 'scelta' && this.knock, meteo: this.meteo, qualify: this.qualify, quali: this.phase !== 'scelta' && this.quali, aero: this.aero, rain: this.phase !== 'scelta' && this.rain, kind: this.kind, track: this.track, level: this.level, bots: this.bots, pits: this.pits, countdown: this.phase === 'semaforo' ? Math.ceil(this.countdown) : 0,
+      phase: this.phase, race: this.race, laps: this.phase === 'scelta' ? this.laps : this.total, elim: this.elim, knock: this.phase !== 'scelta' && this.knock, meteo: this.meteo, qualify: this.qualify, quali: this.phase !== 'scelta' && this.quali, aero: this.aero, night: this.night, damage: this.damage, safety: this.safety, teams: this.teams, mate: this.mate, sides: this.phase === 'fine' ? this.sides : null,
+      pace: this.pace && { p: r(this.pace.p, 100), v: SAFETY.speed / STEP }, rain: this.phase !== 'scelta' && this.rain, kind: this.kind, track: this.track, level: this.level, bots: this.bots, pits: this.pits, countdown: this.phase === 'semaforo' ? Math.ceil(this.countdown) : 0,
       cups: this.cups,
       cup: this.cup && {
         races: this.cup.races.length, done: this.cup.done,
@@ -285,7 +346,7 @@ export class Game {
       cars: this.cars.map((c, i) => ({
         kind: c.kind, color: c.color, name: c.name, gap: gaps[i] && (gaps[i].laps ? gaps[i] : { s: r(gaps[i].s, 10) }), auto: !this.human(i),
         x: r(c.x), y: r(c.y), a: r(c.a, 1000), vx: r(c.vx), vy: r(c.vy), w: r(c.w, 100), st: r(c.st, 100), i: c.i, prog: c.prog, surf: c.surf, z: c.z, ta: r(c.ta, 1000), tw: r(c.tw, 100), stress: r(c.stress, 100), crash: r(c.crash, 100), rolled: c.rolled, boost: c.boost,
-        wet: c.wet, out: c.out, solo: c.solo, aero: c.aero, draft: r(c.draft, 100), turbo: r(c.turbo, 100), charge: c.charge, pits: c.pits, fuel: r(c.fuel, 1000), wear: r(c.wear, 1000), service: r(c.service, 100), served: c.served, lane: c.lane,
+        team: c.team, dmg: c.dmg, hurt: r(c.hurt, 100), cap: Math.round(c.cap), wet: c.wet, out: c.out, solo: c.solo, aero: c.aero, draft: r(c.draft, 100), turbo: r(c.turbo, 100), charge: c.charge, pits: c.pits, fuel: r(c.fuel, 1000), wear: r(c.wear, 1000), service: r(c.service, 100), served: c.served, lane: c.lane,
         input: [r(c.input.s, 100), c.input.g, c.input.b, c.input.t ? 1 : 0], ack: c.ack, age: r(c.age, 1000),
         done: r(c.done, 100), lap: c.lap, lapStart: r(c.lapStart, 100), last: r(c.last, 100), best: r(c.best, 100),
       })),

@@ -216,6 +216,7 @@ export class Renderer {
       if (T2 && skid) rear.push([T2.ax, T2.ay]);
       this.last[k] = skid ? rear : null;
       if (c.crash > 0 && Math.random() < dt * 25) this.puffs.push({ x: x + (Math.random() - 0.5) * 60, y: y + (Math.random() - 0.5) * 60, t: 0.6, c: '90,92,105' });
+      if (c.dmg && c.hurt > 0.45 && Math.random() < dt * 14 * c.hurt) this.puffs.push({ x: x + Math.cos(a) * T.len * 0.3, y: y + Math.sin(a) * T.len * 0.3, t: 0.5, c: '70,72,84' }); // fumo dal cofano
       const dust = ((c.surf === 'erba' || c.surf === 'ghiaia') && speed > 80) || (c.surf === 'terra' && speed > 170);
       // Sul bagnato ogni auto alza una scia d'acqua.
       if (c.wet && speed > 200 && Math.random() < dt * speed * 0.07) this.puffs.push({ x: rear[0][0] * 0.5 + rear[1][0] * 0.5 + (Math.random() - 0.5) * 22, y: rear[0][1] * 0.5 + rear[1][1] * 0.5 + (Math.random() - 0.5) * 22, t: 0.5, c: '205,222,240' });
@@ -312,7 +313,7 @@ export class Renderer {
     }
   }
 
-  draw(cam, cars, { time = 0, lights = 0, me = -1, base = 1, rain = false, ghost = null } = {}) {
+  draw(cam, cars, { time = 0, lights = 0, me = -1, base = 1, rain = false, ghost = null, night = false, pace = null } = {}) {
     const g = this.g, { width, height } = this.canvas;
     // La risoluzione dello sfondo segue la dimensione dello schermo, non lo zoom del momento.
     const res = Math.round(Math.max(0.15, base * 0.95) * 100) / 100;
@@ -368,11 +369,14 @@ export class Renderer {
       g.fillStyle = `rgba(${p.c},${p.t})`; g.beginPath(); g.arc(p.x, p.y, 6 + (0.6 - p.t) * 34, 0, 7); g.fill();
     }
     if (ghost && seen(ghost.x, ghost.y)) { g.save(); g.globalAlpha = 0.38; drawCar(g, { ...ghost, ta: ghost.a, crash: 0, st: 0 }, '★'); g.restore(); }
+    if (pace) this.safetyCar(g, pace.p, time, 0);
     vehicles(0);
     if (art.bridge) { this.drawBridge(g); skids(1); }
+    if (pace) this.safetyCar(g, pace.p, time, 1);
     vehicles(1);
     if (art.tunnel) this.drawTunnel(g, seen);
     this.gantry(g, lights);
+    if (night || INFO.night) this.dark(cars, seen, pace, cam);
     if (rain) { g.save(); this.drops(time); g.restore(); }
     for (const p of this.confetti) { g.fillStyle = p.c; g.fillRect(p.x, p.y, 8, 8); }
     // Nomi sopra le auto (dritti anche se la visuale gira).
@@ -380,12 +384,57 @@ export class Renderer {
       const x = c.x + c.ox, y = c.y + c.oy;
       if (c.out || !seen(x, y)) return;
       g.save(); g.translate(x, y); g.rotate(-cam.rot);
-      const text = k === me ? '▼' : c.name;
+      const text = k === me ? '▼' : ['', '🔵 ', '🟠 '][c.team || 0] + c.name;
       g.font = `900 ${k === me ? 20 : 16}px system-ui,sans-serif`; g.textAlign = 'center';
       g.lineWidth = 4; g.strokeStyle = 'rgba(20,22,40,.85)'; g.strokeText(text, 0, -30);
       g.fillStyle = PAINT[c.color]; g.fillText(text, 0, -30);
       g.restore();
     });
+  }
+
+  /** La safety car: gialla, con i lampeggianti. */
+  safetyCar(g, p, time, z) {
+    const a = at(Math.floor(p)), b = at(Math.floor(p) + 1), f = p - Math.floor(p);
+    if ((a.z ? 1 : 0) !== z) return;
+    const x = a.x + (b.x - a.x) * f, y = a.y + (b.y - a.y) * f, dir = Math.atan2(b.y - a.y, b.x - a.x);
+    drawCar(g, { kind: 1, color: 2, x, y, a: dir, ta: dir, st: 0, crash: 0 }, 'SC');
+    const on = Math.floor(time * 6) % 2;
+    g.save(); g.translate(x, y); g.rotate(dir);
+    for (const s of [-1, 1]) { const lit = on === (s > 0 ? 1 : 0); g.fillStyle = lit ? 'rgba(255,150,30,.45)' : 'rgba(255,150,30,0)'; g.beginPath(); g.arc(-4, s * 7, 20, 0, 7); g.fill(); g.fillStyle = lit ? '#ffb02e' : '#8a4b10'; g.beginPath(); g.arc(-4, s * 7, 4.5, 0, 7); g.fill(); }
+    g.restore();
+  }
+
+  /** La notte: un velo scuro, bucato da fari e lampioni. Si disegna in piccolo, così non pesa. */
+  dark(cars, seen, pace, cam) {
+    const g = this.g, { width, height } = this.canvas, k = 0.25;
+    const veil = (this.veil ??= document.createElement('canvas')), w = Math.ceil(width * k), h = Math.ceil(height * k);
+    if (veil.width !== w || veil.height !== h) { veil.width = w; veil.height = h; }
+    const v = veil.getContext('2d'), m = g.getTransform();
+    v.setTransform(1, 0, 0, 1, 0, 0); v.globalCompositeOperation = 'source-over';
+    v.clearRect(0, 0, w, h); v.fillStyle = 'rgba(5,8,26,.9)'; v.fillRect(0, 0, w, h);
+    v.globalCompositeOperation = 'destination-out';
+    v.setTransform(m.a * k, m.b * k, m.c * k, m.d * k, m.e * k, m.f * k);
+    const glow = (x, y, r, power) => {
+      const c = v.createRadialGradient(x, y, 0, x, y, r); c.addColorStop(0, `rgba(0,0,0,${power})`); c.addColorStop(1, 'rgba(0,0,0,0)');
+      v.fillStyle = c; v.beginPath(); v.arc(x, y, r, 0, 7); v.fill();
+    };
+    for (const p of art.lamps ?? []) if (seen(p.x, p.y, 260)) glow(p.x, p.y, 230, 0.75);
+    const s = at(0);
+    if (seen(s.x, s.y, 300)) glow(s.x, s.y, 300, 0.7);
+    if (pace) { const p = at(pace.p); glow(p.x, p.y, 190, 0.7); }
+    for (const c of cars) {
+      if (c.out) continue;
+      const x = c.x + c.ox, y = c.y + c.oy, a = c.a + c.oa;
+      if (!seen(x, y, 640)) continue;
+      glow(x, y, 95, 0.75);
+      v.save(); v.translate(x, y); v.rotate(a);
+      const beam = v.createRadialGradient(20, 0, 10, 20, 0, 600);
+      beam.addColorStop(0, 'rgba(0,0,0,.95)'); beam.addColorStop(0.55, 'rgba(0,0,0,.72)'); beam.addColorStop(1, 'rgba(0,0,0,0)');
+      v.fillStyle = beam;
+      for (const wide of [0.44, 0.3]) { v.beginPath(); v.moveTo(10, 0); v.arc(20, 0, 600, -wide, wide); v.closePath(); v.fill(); }
+      v.restore();
+    }
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(veil, 0, 0, width, height); g.restore();
   }
 
   /** Righe d'aria ai lati di chi è in scia. */
