@@ -135,6 +135,16 @@ describe('gara', () => {
 });
 
 describe('classifica', () => {
+  it('si può correre anche un giro solo', () => {
+    const g = new Game(people(1));
+    g.action(0, { type: 'laps', n: 1 });
+    g.action(0, { type: 'pits', on: true });
+    g.action(0, { type: 'go' });
+    g.players[0].online = false;
+    run(g, 100, () => g.cars.every((c) => c.done));
+    expect(g.laps).toBe(1);
+    expect(g.cars.every((c) => c.done > 15 && c.lap === 1 && c.best === c.done)).toBe(true);
+  });
   it('la gara finisce quando arrivano i giocatori', () => {
     const g = new Game(people(1));
     g.action(0, { type: 'go' });

@@ -94,7 +94,7 @@ function choiceHtml() {
       <div class="opts"><span>Auto del computer</span>${Array.from({ length: MAX_CARS - people + 1 }, (_, n) => opt({ type: 'bots', n }, n || 'Nessuna', bots === n)).join('')}</div>
       <p class="sub">In pista: ${view.grid.length} auto su ${MAX_CARS}.</p>
       ${bots ? `<div class="opts"><span>Bravura</span>${LEVELS.map((l, n) => opt({ type: 'level', n }, l.name, view.level === n)).join('')}</div>` : ''}`
-    : `<p class="sub">${view.laps} giri · ${view.pits ? 'con soste ai box' : 'senza soste'} · ${bots ? `${bots} auto del computer (${LEVELS[view.level].name})` : 'senza auto del computer'}</p>`;
+    : `<p class="sub">${view.laps} ${view.laps > 1 ? 'giri' : 'giro'} · ${view.pits ? 'con soste ai box' : 'senza soste'} · ${bots ? `${bots} auto del computer (${LEVELS[view.level].name})` : 'senza auto del computer'}</p>`;
   return `<div class="card"><h2>${boss ? 'Prepara la gara' : `${TRACKS[view.track].name} · ${car.name}`}</h2>
     <div class="cars tracks">${tracks}</div>${about}
     <div class="cars">${cars}</div>${stats}

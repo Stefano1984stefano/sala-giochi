@@ -6,7 +6,7 @@ import { CARS, LEVELS, makeCar, stepCar, collide, drive, totalLength } from './p
 export const MAX_CARS = MAX_PLAYERS; // auto in pista, tra giocatori e computer
 export const DT = 1 / 120;
 export const LIGHTS = 4; // secondi del semaforo
-export const LAPS = [3, 5, 10];
+export const LAPS = [1, 3, 5, 10];
 const MARK = 4; // ogni quanti campioni di pista si prende il tempo, per i distacchi
 const BOT_NAMES = ['Turbo', 'Saetta', 'Fulmine', 'Razzo'];
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Number(v) || 0));
@@ -82,7 +82,7 @@ export class Game {
     this.cars = list.map((e) => {
       const k = order.indexOf(e);
       const c = makeCar(e.kind, gridSlot(k, gap));
-      return Object.assign(c, { pits: this.pits, lastLap: false, color: e.color, name: e.name, input: { s: 0, g: 0, b: 0 }, ack: 0, age: 0, done: 0, lap: 0, lapStart: 0, mark: -Infinity, times: new Map(), last: 0, best: 0, bot: { base: [-28, 28, 0, 14, -14][e.seat], lane: 0, stuck: 0, back: 0 } });
+      return Object.assign(c, { pits: this.pits, lastLap: this.laps === 1, color: e.color, name: e.name, input: { s: 0, g: 0, b: 0 }, ack: 0, age: 0, done: 0, lap: 0, lapStart: 0, mark: -Infinity, times: new Map(), last: 0, best: 0, bot: { base: [-28, 28, 0, 14, -14][e.seat], lane: 0, stuck: 0, back: 0 } });
     });
     this.phase = 'semaforo';
     this.countdown = LIGHTS;
