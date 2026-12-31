@@ -57,6 +57,39 @@ export const TRACKS = {
     ],
     bridge: { x: 2300, y: 1160, half: 270 },
   },
+  // Due circuiti da Formula 1, anche questi semplificati e non in scala.
+  zandvoort: {
+    name: 'Zandvoort', note: 'Tra le dune: stretta e veloce, con due curve sopraelevate dove si tiene di più.', flag: 'nl', width: 160, run: 45, scene: 'dune',
+    west: true, start: [1760, 3230], world: { w: 3800, h: 3400 },
+    smooth: [
+      [1760, 3230], [1510, 3230], [1150, 3230], [790, 3230], [500, 3220], [340, 3120], [310, 2970], [450, 2860], [650, 2840], [940, 2840],
+      [1150, 2750], [1330, 2670], [1490, 2720], [1620, 2840], [1760, 2940], [1900, 2940], [1970, 2830], [1920, 2660], [1730, 2440], [1540, 2220],
+      [1440, 2020], [1380, 1780], [1240, 1600], [1060, 1460], [910, 1340], [770, 1190], [690, 1010], [630, 810], [590, 630], [630, 450],
+      [770, 310], [950, 260], [1190, 300], [1440, 350], [1690, 360], [1870, 430], [1960, 610], [1970, 810], [1930, 1010], [1840, 1160],
+      [1690, 1120], [1560, 960], [1420, 760], [1280, 650], [1130, 680], [1070, 850], [1120, 1060], [1250, 1240], [1425, 1420], [1595, 1620],
+      [1745, 1800], [1900, 1980], [2070, 2170], [2300, 2350], [2330, 2440], [2250, 2560], [2280, 2680], [2410, 2710], [2660, 2560], [2950, 2390],
+      [3170, 2260], [3330, 2200], [3480, 2290], [3590, 2520], [3640, 2770], [3570, 3010], [3420, 3150], [3200, 3220], [2880, 3230], [2520, 3230],
+      [2160, 3230],
+    ],
+    stands: [[2650, 2900, 480], [2230, 3400, 480]], // la marea arancione
+    // Le sopraelevate: Hugenholtz e Arie Luyendyk.
+    banks: [[1901, 2862, 230], [3528, 2916, 420]],
+  },
+  spa: {
+    name: 'Spa', note: 'Lunghissima, nel bosco: il tornante, il Raidillon e il rettilineo dove si sorpassa.', flag: 'be', flagLeft: true, width: 170, run: 65, scene: 'bosco',
+    west: true, start: [1240, 3180], world: { w: 5800, h: 3800 },
+    smooth: [
+      [1240, 3180], [920, 3180], [600, 3180], [380, 3170], [230, 3100], [210, 2960], [320, 2820], [500, 2640], [680, 2460], [860, 2290],
+      [1020, 2130], [1140, 2000], [1230, 1860], [1330, 1730], [1480, 1650], [1670, 1590], [1840, 1500], [2080, 1310], [2320, 1140], [2590, 1020],
+      [2960, 910], [3360, 760], [3760, 610], [4160, 450], [4360, 370], [4520, 340], [4630, 410], [4730, 500], [4870, 480], [5020, 390],
+      [5160, 420], [5320, 580], [5520, 810], [5700, 1020], [5760, 1180], [5640, 1310], [5460, 1290], [5300, 1100], [5180, 970], [5050, 930],
+      [4880, 990], [4600, 1100], [4240, 1200], [3980, 1270], [3810, 1380], [3750, 1560], [3770, 1780], [3870, 1950], [4080, 2060], [4400, 2150],
+      [4720, 2240], [4940, 2320], [5030, 2460], [4980, 2640], [4990, 2820], [5160, 2960], [5400, 3070], [5570, 3190], [5610, 3340], [5510, 3500],
+      [5360, 3670], [5160, 3720], [4880, 3650], [4620, 3510], [4320, 3240], [4120, 2980], [3940, 2710], [3760, 2530], [3480, 2390], [3200, 2320],
+      [2980, 2310], [2760, 2450], [2560, 2700], [2400, 3000], [2260, 3260], [2120, 3360], [2000, 3290], [1900, 3200], [1740, 3180], [1520, 3180],
+    ],
+    pit: { to: 44, lead: 12 }, // il rettilineo dei box è corto: chicane prima, tornante dopo
+  },
 };
 
 function spline(p0, p1, p2, p3, t) {
@@ -134,6 +167,7 @@ function build(id) {
     p.curve = Math.abs(p.k) > 1 / 1100;
     const tu = def.tunnel;
     if (tu && Math.abs(p.x - tu.x) < 260 && Math.abs(p.y - tu.y) < tu.half) p.tunnel = true;
+    if (def.banks?.some(([x, y, r]) => Math.hypot(p.x - x, p.y - y) < r) && p.curve) p.bank = true;
     const br = def.bridge;
     if (br && Math.abs(p.tx) < 0.3 && Math.abs(p.x - br.x) < 30 && Math.abs(p.y - br.y) < br.half) p.z = 1;
   });
@@ -151,7 +185,7 @@ export function setTrack(id) {
   WIDTH = INFO.width; WALL = WIDTH / 2 + INFO.run; WORLD = INFO.world;
   // La corsia dei box, lungo il rettilineo di partenza (lato interno).
   PIT = { from: -30, to: 55, near: WIDTH / 2 + 14, far: WIDTH / 2 + 74, stop: 12, limit: 230, time: 3,
-    lead: INFO.city ? 0 : 40 }; // quanto prima il computer si sposta verso i box (in città la barriera è chiusa)
+    lead: INFO.city ? 0 : 40, ...INFO.pit }; // quanto prima il computer si sposta verso i box (in città la barriera è chiusa)
 }
 setTrack('autodromo');
 

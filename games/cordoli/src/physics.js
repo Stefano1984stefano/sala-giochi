@@ -23,7 +23,8 @@ export const SURFACES = {
   erba: { grip: 0.52, top: 0.55, drag: 0.5, hold: 6 },
   ghiaia: { grip: 0.45, top: 0.36, drag: 1.3, hold: 6 },
 };
-const gripOn = (T, surf) => SURFACES[surf].grip * (surf === 'terra' ? T.dirt : 1);
+export const BANK = 1.3; // quanta presa in più danno le curve sopraelevate
+const gripOn = (T, surf, i) => SURFACES[surf].grip * (surf === 'terra' ? T.dirt : 1) * (surf === 'asfalto' && at(i).bank ? BANK : 1);
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -90,7 +91,7 @@ export function stepCar(c, input, dt) {
   let vl = c.vx * rx + c.vy * ry;
 
   // Le gomme raddrizzano la velocità, ma solo fino alla loro presa massima.
-  const G = gripOn(T, c.surf);
+  const G = gripOn(T, c.surf, c.i);
   const grip = T.grip * G * c.boost * (1 - 0.32 * c.wear) * (input.b && vf > 60 ? 0.85 : 1);
   const need = vl * S.hold;
   vl -= clamp(need, -grip, grip) * dt;
@@ -127,7 +128,7 @@ function tow(c, T, vf, dt) {
   const hvx = c.vx + c.w * R.hitch * Math.sin(c.a), hvy = c.vy - c.w * R.hitch * Math.cos(c.a);
   const follow = (Math.cos(c.ta) * hvy - Math.sin(c.ta) * hvx) / R.axle;
   const speed = Math.abs(vf);
-  const limit = R.grip * gripOn(T, c.surf) * c.boost;
+  const limit = R.grip * gripOn(T, c.surf, c.i) * c.boost;
   const excess = Math.max(0, Math.abs(c.w) * speed - limit) / limit;
   const want = follow - Math.sign(c.w) * excess * R.sway;
   c.tw += (want - c.tw) * Math.min(1, dt * (excess ? 6 : 30));
@@ -268,7 +269,7 @@ export function drive(c, others, level, dt) {
   for (let k = 0; k < 56; k++) {
     const p = at(c.i + k), bend = Math.abs(p.k);
     if (bend < 1 / 4000) continue;
-    const G = gripOn(T, p.dirt ? 'terra' : 'asfalto');
+    const G = gripOn(T, p.dirt ? 'terra' : 'asfalto', c.i + k);
     const side = Math.min(T.grip, R ? R.grip * 0.92 : Infinity) * G * c.boost * (1 - 0.32 * c.wear);
     const corner = Math.sqrt((side * L.corner) / bend);
     target = Math.min(target, Math.sqrt(corner ** 2 + 2 * T.brake * c.boost * Math.max(0.55, G) * (L.brake ?? 0.55) * Math.max(0, k * STEP - 50)));
@@ -285,7 +286,7 @@ export function drive(c, others, level, dt) {
   let max = 1;
   if (R && v > 190) {
     const authority = 1 / (1 + Math.max(0, v - 260) / T.heavy);
-    max = Math.min(1, (R.grip * gripOn(T, c.surf) * c.boost * 1.05) / (v * T.turn * authority));
+    max = Math.min(1, (R.grip * gripOn(T, c.surf, c.i) * c.boost * 1.05) / (v * T.turn * authority));
   }
   return { s: clamp(aim * 2.8, -max, max), g: v < target ? 1 : 0, b: v > target + 25 ? 1 : 0 };
 }

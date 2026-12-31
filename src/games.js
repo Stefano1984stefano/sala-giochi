@@ -134,7 +134,7 @@ export const games = [
     id: "cordoli-roventi",
     title: "Cordoli Roventi",
     description: "Gare in pista viste dall'alto: derapa, fermati ai box e taglia il traguardo per primo.",
-    players: "1-4",
+    players: "1-5",
     preview: "default",
     cover: "/copertine/cordoli-roventi.svg",
     icon: "/copertine/cordoli-roventi-icona.svg",

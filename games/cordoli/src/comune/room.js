@@ -1,7 +1,7 @@
 // Stanza generica. Chi la crea è l'arbitro e fa girare il gioco.
 // Il gioco espone: action(posto, msg), step(dt), view(posto), sync(posto), setOnline(posto, bool),
 // outbox: [{to: posto | null, msg}], over (boolean).
-import { MAX_PLAYERS, cleanName } from './protocol.js';
+import { COLORS, MAX_PLAYERS, cleanName } from './protocol.js';
 
 export class Host {
   constructor({ id, name, color = 0, createGame, minPlayers = 2, onRoom = () => {}, onView = () => {}, onMessage = () => {} }) {
@@ -13,8 +13,8 @@ export class Host {
   }
   freeColor(wanted) {
     const used = new Set(this.players.map((p) => p.color));
-    return Number.isInteger(wanted) && wanted >= 0 && wanted < 4 && !used.has(wanted)
-      ? wanted : [0, 1, 2, 3].find((c) => !used.has(c)) ?? 0;
+    return Number.isInteger(wanted) && wanted >= 0 && wanted < COLORS.length && !used.has(wanted)
+      ? wanted : Math.max(0, COLORS.findIndex((_, c) => !used.has(c)));
   }
   seat(id) { return this.players.findIndex((p) => p.id === id); }
   room() { return { type: 'room', phase: this.game ? 'game' : 'lobby', players: this.players.map((p) => ({ ...p })) }; }

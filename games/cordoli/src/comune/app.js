@@ -18,14 +18,14 @@ export function startApp(game) {
   let myId = store('sessionStorage', `${game.key}-id`);
   if (!myId) { myId = Math.random().toString(36).slice(2, 12); store('sessionStorage', `${game.key}-id`, myId); }
   let mode = null, host = null, client = null, net = null, code = '', room = null, attempt = 0;
-  let color = Number(store('localStorage', 'sala-colore') ?? 0) % 4;
+  let color = Number(store('localStorage', 'sala-colore') ?? 0) % COLORS.length;
 
   $('name').value = store('localStorage', 'sala-nome') ?? '';
   $('code').value = normalizeCode(new URLSearchParams(location.search).get('stanza'));
   COLORS.forEach((c, i) => {
     const b = document.createElement('button');
     b.type = 'button'; b.style.background = c; b.setAttribute('role', 'radio');
-    b.setAttribute('aria-label', ['Rosso', 'Azzurro', 'Giallo', 'Verde'][i]);
+    b.setAttribute('aria-label', ['Rosso', 'Azzurro', 'Giallo', 'Verde', 'Viola'][i]);
     b.setAttribute('aria-checked', String(i === color));
     b.onclick = () => {
       color = i; store('localStorage', 'sala-colore', String(i));
@@ -124,7 +124,7 @@ export function startApp(game) {
       client = new Client({
         conn: link.conn, id: myId, name: myName(), color,
         onRoom: (r) => mine === attempt && onRoom(r), ...handlers(() => mine === attempt),
-        onRefused: (why) => toMenu(why === 'piena' ? 'La gara è al completo (4 piloti).' : 'Non riesco a entrare: riprova tra poco.'),
+        onRefused: (why) => toMenu(why === 'piena' ? 'La gara è al completo (5 piloti).' : 'Non riesco a entrare: riprova tra poco.'),
         onClose: () => {
           if (mine !== attempt) return;
           toMenu('Collegamento perso.');

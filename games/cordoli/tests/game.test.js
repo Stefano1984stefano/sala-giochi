@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { Game, DT, MIN_CARS } from '../src/game.js';
+import { Game, DT, MAX_CARS } from '../src/game.js';
 import { CARS, makeCar, stepCar, collide } from '../src/physics.js';
 import { TRACK, N, STEP, WALL, PIT, at, gridSlot, surfaceAt } from '../src/track.js';
 import { Predictor } from '../src/predict.js';
@@ -70,23 +70,36 @@ describe('guida', () => {
 });
 
 describe('griglia e scelte', () => {
-  it('con il computer ci sono almeno 3 auto, senza solo i giocatori', () => {
+  it('in pista ci sono 5 auto, e le auto del computer si scelgono', () => {
+    for (let n = 1; n <= 5; n++) expect(new Game(people(n)).grid()).toHaveLength(MAX_CARS);
+    const solo = new Game(people(1));
+    for (let n = 0; n <= 4; n++) { solo.action(0, { type: 'bots', n }); expect(solo.grid()).toHaveLength(1 + n); }
+    for (const n of [5, -1, 1.5, '2', true]) solo.action(0, { type: 'bots', n });
+    expect(solo.bots).toBe(4);
     const g = new Game(people(2));
-    expect(g.grid()).toHaveLength(MIN_CARS);
-    g.action(0, { type: 'bots', on: false });
+    g.action(0, { type: 'bots', n: 1 });
+    expect(g.grid()).toHaveLength(3);
+    g.action(0, { type: 'bots', n: 4 });
+    g.addPlayer(2, { name: 'G2', color: 2 }); // un amico in più prende il posto di un’auto del computer
+    expect(g.grid()).toHaveLength(5);
+    expect(g.grid().slice(3).map((c) => c.name)).toEqual(['Turbo', 'Saetta']);
+  });
+  it('senza auto del computer corrono solo i giocatori', () => {
+    const g = new Game(people(2));
+    g.action(0, { type: 'bots', n: 0 });
     expect(g.grid().map((c) => c.name)).toEqual(['G0', 'G1']);
     g.action(0, { type: 'go' });
     expect(g.cars).toHaveLength(2);
   });
-  it('quattro giocatori: nessun robot, colori tutti diversi', () => {
-    const g = new Game(people(4));
-    expect(g.grid()).toHaveLength(4);
-    expect(new Set(new Game(people(2)).grid().map((c) => c.color)).size).toBe(3);
+  it('cinque giocatori: nessun robot, colori tutti diversi', () => {
+    const g = new Game(people(5));
+    expect(g.grid().map((c) => c.name)).toEqual(['G0', 'G1', 'G2', 'G3', 'G4']);
+    expect(new Set(new Game(people(2)).grid().map((c) => c.color)).size).toBe(5);
   });
   it('categoria, giri, soste e robot li sceglie solo chi crea la gara', () => {
     const g = new Game(people(2));
-    for (const a of [{ type: 'pits', on: true }, { type: 'bots', on: false }, { type: 'laps', n: 10 }, { type: 'class', kind: 0 }, { type: 'go' }]) g.action(1, a);
-    expect([g.pits, g.bots, g.laps, g.kind, g.phase]).toEqual([false, true, 3, 1, 'scelta']);
+    for (const a of [{ type: 'pits', on: true }, { type: 'bots', n: 0 }, { type: 'laps', n: 10 }, { type: 'class', kind: 0 }, { type: 'go' }]) g.action(1, a);
+    expect([g.pits, g.bots, g.laps, g.kind, g.phase]).toEqual([false, 4, 3, 1, 'scelta']);
     g.action(0, { type: 'class', kind: 9 });
     g.action(0, { type: 'laps', n: 7 });
     expect([g.kind, g.laps]).toEqual([1, 3]);
@@ -95,7 +108,7 @@ describe('griglia e scelte', () => {
     const g = new Game(people(2));
     g.action(0, { type: 'class', kind });
     g.action(0, { type: 'go' });
-    expect(g.cars.map((c) => c.kind)).toEqual([kind, kind, kind]);
+    expect(g.cars.map((c) => c.kind)).toEqual(Array(5).fill(kind));
   });
 });
 
@@ -139,7 +152,7 @@ describe('classifica', () => {
 
 describe('le categorie sono diverse', () => {
   const lap = (kind, level) => {
-    const g = robots({ kind, level, bots: false });
+    const g = robots({ kind, level, bots: 0 });
     run(g, 200, () => !!g.cars[0].done);
     return g.cars[0].best;
   };
