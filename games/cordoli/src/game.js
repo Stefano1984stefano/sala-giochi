@@ -208,7 +208,9 @@ export class Game {
       if (c.out) continue;
       const auto = c.done || !this.human(i);
       // Chi ha finito continua piano, senza intralciare.
-      c.boost = !this.players[i] && !c.done ? LEVELS[this.level].boost ?? 1 : 1; // solo le auto del computer
+      const L = !this.players[i] && !c.done ? LEVELS[this.level] : {}; // solo le auto del computer
+      c.boost = L.boost ?? 1; // tenuta e freni
+      c.engine = L.engine ?? 1; // motore
       const input = auto ? drive(c, this.cars, c.done ? 0 : this.level, DT) : c.input;
       if (auto) c.input = input;
       stepCar(c, input, DT);
@@ -352,7 +354,7 @@ export class Game {
       order,
       cars: this.cars.map((c, i) => ({
         kind: c.kind, color: c.color, name: c.name, gap: gaps[i] && (gaps[i].laps ? gaps[i] : { s: r(gaps[i].s, 10) }), auto: !this.human(i),
-        x: r(c.x), y: r(c.y), a: r(c.a, 1000), vx: r(c.vx), vy: r(c.vy), w: r(c.w, 100), st: r(c.st, 100), i: c.i, prog: c.prog, surf: c.surf, z: c.z, ta: r(c.ta, 1000), tw: r(c.tw, 100), stress: r(c.stress, 100), crash: r(c.crash, 100), rolled: c.rolled, boost: c.boost,
+        x: r(c.x), y: r(c.y), a: r(c.a, 1000), vx: r(c.vx), vy: r(c.vy), w: r(c.w, 100), st: r(c.st, 100), i: c.i, prog: c.prog, surf: c.surf, z: c.z, ta: r(c.ta, 1000), tw: r(c.tw, 100), stress: r(c.stress, 100), crash: r(c.crash, 100), rolled: c.rolled, boost: c.boost, engine: c.engine,
         look: c.look, team: c.team, dmg: c.dmg, hurt: r(c.hurt, 100), cap: Math.round(c.cap), wet: c.wet, out: c.out, solo: c.solo, aero: c.aero, draft: r(c.draft, 100), turbo: r(c.turbo, 100), charge: c.charge, pits: c.pits, fuel: r(c.fuel, 1000), wear: r(c.wear, 1000), service: r(c.service, 100), served: c.served, lane: c.lane,
         input: [r(c.input.s, 100), c.input.g, c.input.b, c.input.t ? 1 : 0], ack: c.ack, age: r(c.age, 1000),
         done: r(c.done, 100), lap: c.lap, lapStart: r(c.lapStart, 100), last: r(c.last, 100), best: r(c.best, 100),

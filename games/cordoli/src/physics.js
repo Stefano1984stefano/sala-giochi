@@ -45,7 +45,7 @@ export const totalLength = (kind) => { const T = CARS[kind], R = T.trailer; retu
 
 export function makeCar(kind, slot) {
   return { kind, x: slot.x, y: slot.y, a: slot.a, vx: 0, vy: 0, w: 0, st: 0, i: slot.i, prog: slot.prog, slip: 0, surf: 'asfalto', hit: 0, z: 0,
-    ta: slot.a, tw: 0, stress: 0, crash: 0, rolled: false, boost: 1,
+    ta: slot.a, tw: 0, stress: 0, crash: 0, rolled: false, boost: 1, engine: 1,
     bang: 0, dmg: false, hurt: 0, cap: 0, wet: false, out: 0, solo: false, aero: false, draft: 0, turbo: 0, charge: 0, pits: false, fuel: 1, wear: 0, service: 0, served: false, lane: false };
 }
 
@@ -133,7 +133,7 @@ export function stepCar(c, input, dt) {
   if (c.surf === 'terra' && Math.abs(vl) > 45) c.slip = Math.max(c.slip, 0.3); // di traverso nella polvere
   vf -= Math.sign(vf) * Math.min(Math.abs(vf), Math.abs(vl) * 0.35 * dt);
 
-  let top = T.vmax * (c.surf === 'terra' ? S.top * Math.min(1, 0.55 + T.dirt / 2) : S.top) * c.boost * push;
+  let top = T.vmax * (c.surf === 'terra' ? S.top * Math.min(1, 0.55 + T.dirt / 2) : S.top) * c.engine * push;
   if (c.lane) top = Math.min(top, PIT.limit);
   if (c.cap) top = Math.min(top, c.cap); // dietro alla safety car
   if (c.pits && c.fuel <= 0) top = Math.min(top, 190); // a secco: si arriva piano ai box
@@ -141,7 +141,7 @@ export function stepCar(c, input, dt) {
     if (vf > 4) vf = Math.max(0, vf - T.brake * c.boost * Math.max(0.55, G) * dt);
     else vf = Math.max(-140, vf - 190 * dt); // retromarcia
   } else if (input.g && vf < top) {
-    vf += T.acc * (c.turbo > 0 ? 1.7 : 1) * c.boost * (0.45 + 0.55 * G) * Math.max(0, 1 - (vf / (T.vmax * c.boost * push)) ** 2) * dt;
+    vf += T.acc * (c.turbo > 0 ? 1.7 : 1) * c.engine * (0.45 + 0.55 * G) * Math.max(0, 1 - (vf / (T.vmax * c.engine * push)) ** 2) * dt;
   } else {
     vf -= Math.sign(vf) * Math.min(Math.abs(vf), 60 * dt);
   }
@@ -271,7 +271,7 @@ export function collide(cars) {
 export const LEVELS = [
   { name: 'Facile', corner: 0.62, top: 0.82 },
   { name: 'Normale', corner: 0.78, top: 0.93 },
-  { name: 'Difficile', corner: 0.96, top: 1, brake: 0.72, line: true, boost: 1.12 }, // assetto da corsa e traiettoria stretta
+  { name: 'Difficile', corner: 1.08, top: 1, brake: 0.72, line: true, boost: 1.34, engine: 1.08 }, // tanta tenuta in curva, motore un po' meno spinto, traiettoria stretta
 ];
 
 /** Pilota automatico: segue la sua corsia e frena prima delle curve. */
@@ -305,7 +305,7 @@ export function drive(c, others, level, dt) {
   const look = at(c.i + (70 + Math.max(0, v) * 0.26) / STEP);
   const aim = wrapAngle(Math.atan2(look.y + look.ny * m.lane - c.y, look.x + look.nx * m.lane - c.x) - c.a);
 
-  const flat = T.vmax * L.top * c.boost * (1 - limp(c)) * (c.turbo > 0 ? 1.12 : 1 + DRAFT * c.draft);
+  const flat = T.vmax * L.top * c.engine * (1 - limp(c)) * (c.turbo > 0 ? 1.12 : 1 + DRAFT * c.draft);
   let target = c.cap ? Math.min(flat, c.cap + 15) : flat;
   if (m.pit && j > PIT.from - 25 && j < PIT.to) target = Math.min(target, PIT.limit);
   for (let k = 0; k < 56; k++) {
