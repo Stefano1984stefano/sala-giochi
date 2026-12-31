@@ -15,10 +15,25 @@ export const CARS = [
   { id: 'bilico', name: 'Bilico', note: 'Il camion completo: in curva allarga, o il rimorchio taglia!', vmax: 460, acc: 165, brake: 390, grip: 800, turn: 1.75, heavy: 1500, mass: 2.4, len: 52, wid: 33, dirt: 0.65, stars: [1, 1, 1], pitch: 0.45,
     trailer: { kind: 'semi', len: 108, wid: 34, axle: 86, hitch: 9, grip: 400, sway: 1.8, mass: 1.6 } },
   // In fondo all'elenco, così i record salvati (per numero di mezzo) restano validi; nel menu è la prima.
-  { id: 'f1', name: 'F1', open: true, note: 'La più veloce di tutte: scatto, freni e curve da brivido. Sulla terra pattina.', vmax: 930, acc: 600, brake: 1250, grip: 2050, turn: 3.8, heavy: 1700, mass: 0.82, len: 56, wid: 29, dirt: 0.28, stars: [4, 4, 4], pitch: 1.8 },
+  { id: 'f1', name: 'F1', open: true, note: 'La più veloce di tutte: scatto, freni e curve da brivido. Sulla terra pattina.', vmax: 930, acc: 600, brake: 1250, grip: 2050, turn: 3.8, heavy: 1700, mass: 0.82, len: 56, wid: 29, dirt: 0.28, gears: 8, stars: [4, 4, 4], pitch: 1.8 },
+  { id: 'kart', name: 'Kart', open: true, note: 'Piccolo e a marcia unica: scatta subito, gira stretto e non va fortissimo.', vmax: 520, acc: 430, brake: 700, grip: 1350, turn: 3.7, heavy: 1200, mass: 0.5, len: 34, wid: 27, dirt: 0.55, gears: 1, stars: [1, 3, 2], pitch: 2.1 },
 ];
 /** L'ordine nel menu: prima la F1. */
-export const MENU = [CARS.length - 1, ...CARS.keys()].slice(0, CARS.length);
+const F1 = CARS.findIndex((c) => c.id === 'f1');
+export const MENU = [F1, ...[...CARS.keys()].filter((i) => i !== F1)];
+
+/** Quante marce ha il mezzo (il kart una sola). */
+export const gearsOf = (kind) => CARS[kind].gears ?? 6;
+/** Fin dove arriva una marcia. */
+export const gearTop = (kind, g) => CARS[kind].vmax * (g / gearsOf(kind)) ** 0.6;
+/** La marcia che metterebbe il cambio automatico a questa velocità. */
+export function autoGear(kind, v) {
+  let g = 1;
+  while (g < gearsOf(kind) && v > gearTop(kind, g) * 0.96) g++;
+  return g;
+}
+export const SPIN = 0.9; // secondi di ruote che pattinano se si parte troppo presto
+export const BOOST = 1; // secondi di spinta con la partenza lampo
 
 export const SURFACES = {
   asfalto: { grip: 1, top: 1, drag: 0.03, hold: 9 },
@@ -46,7 +61,7 @@ export const totalLength = (kind) => { const T = CARS[kind], R = T.trailer; retu
 export function makeCar(kind, slot) {
   return { kind, x: slot.x, y: slot.y, a: slot.a, vx: 0, vy: 0, w: 0, st: 0, i: slot.i, prog: slot.prog, slip: 0, surf: 'asfalto', hit: 0, z: 0,
     ta: slot.a, tw: 0, stress: 0, crash: 0, rolled: false, boost: 1, engine: 1,
-    bang: 0, dmg: false, hurt: 0, cap: 0, wet: false, out: 0, solo: false, aero: false, draft: 0, turbo: 0, charge: 0, pits: false, fuel: 1, wear: 0, service: 0, served: false, lane: false };
+    bang: 0, dmg: false, hurt: 0, cap: 0, wet: false, out: 0, solo: false, aero: false, draft: 0, turbo: 0, charge: 0, gear: 1, stall: 0, drs: false, pits: false, fuel: 1, wear: 0, service: 0, served: false, lane: false };
 }
 
 /** Il punto del gancio e il centro del rimorchio. */
@@ -60,6 +75,7 @@ export function trailerAt(c) {
 
 export const TURBO = 1.6; // secondi di turbo, una volta a giro
 const DRAFT = 0.07; // quanto si va più forte in scia piena
+export const DRS = 0.07; // e quanto col DRS, a meno di un secondo da chi sta davanti
 
 /** La scia: dietro a un'altra auto, vicini e allineati, si va più forte. */
 export function slipstream(cars, dt) {
@@ -106,7 +122,8 @@ export function stepCar(c, input, dt) {
   }
   if (input.t && c.charge) { c.charge = 0; c.turbo = TURBO; }
   c.turbo = Math.max(0, c.turbo - dt);
-  const push = 1 - limp(c) + DRAFT * c.draft + (c.turbo > 0 ? 0.14 : 0); // scia e turbo: solo motore, non tenuta
+  c.stall = Math.max(0, c.stall - dt);
+  const push = 1 - limp(c) + DRAFT * c.draft + (c.drs ? DRS : 0) + (c.turbo > 0 ? 0.14 : 0); // scia, DRS e turbo: solo motore, non tenuta
   const want = clamp(input.s || 0, -1, 1);
   const rate = Math.abs(want) < Math.abs(c.st) || want * c.st < 0 ? 11 : 6.5;
   c.st += clamp(want - c.st, -rate * dt, rate * dt);
@@ -137,11 +154,21 @@ export function stepCar(c, input, dt) {
   if (c.lane) top = Math.min(top, PIT.limit);
   if (c.cap) top = Math.min(top, c.cap); // dietro alla safety car
   if (c.pits && c.fuel <= 0) top = Math.min(top, 190); // a secco: si arriva piano ai box
+  // Il cambio. Automatico: la marcia è solo da guardare. A mano: ogni marcia ha il suo limite;
+  // quella giusta spinge un po' di più, una troppo alta fa fatica a ripartire.
+  const gears = gearsOf(c.kind), manual = gears > 1 && input.m > 0;
+  c.gear = manual ? clamp(Math.round(input.m), 1, gears) : autoGear(c.kind, Math.abs(vf));
+  let pull = c.stall > 0 ? 0.35 : 1;
+  if (manual) {
+    top = Math.min(top, gearTop(c.kind, c.gear) * c.engine * push);
+    const low = c.gear > 1 ? gearTop(c.kind, c.gear - 1) * 0.6 : 0;
+    pull *= vf < low ? 0.4 + 0.6 * Math.max(0, vf) / low : 1.12;
+  }
   if (input.b) {
     if (vf > 4) vf = Math.max(0, vf - T.brake * c.boost * Math.max(0.55, G) * dt);
     else vf = Math.max(-140, vf - 190 * dt); // retromarcia
   } else if (input.g && vf < top) {
-    vf += T.acc * (c.turbo > 0 ? 1.7 : 1) * c.engine * (0.45 + 0.55 * G) * Math.max(0, 1 - (vf / (T.vmax * c.engine * push)) ** 2) * dt;
+    vf += T.acc * pull * (c.turbo > 0 ? 1.7 : 1) * c.engine * (0.45 + 0.55 * G) * Math.max(0, 1 - (vf / (T.vmax * c.engine * push)) ** 2) * dt;
   } else {
     vf -= Math.sign(vf) * Math.min(Math.abs(vf), 60 * dt);
   }
@@ -305,7 +332,7 @@ export function drive(c, others, level, dt) {
   const look = at(c.i + (70 + Math.max(0, v) * 0.26) / STEP);
   const aim = wrapAngle(Math.atan2(look.y + look.ny * m.lane - c.y, look.x + look.nx * m.lane - c.x) - c.a);
 
-  const flat = T.vmax * L.top * c.engine * (1 - limp(c)) * (c.turbo > 0 ? 1.12 : 1 + DRAFT * c.draft);
+  const flat = T.vmax * L.top * c.engine * (1 - limp(c)) * (c.turbo > 0 ? 1.12 : 1 + DRAFT * c.draft + (c.drs ? DRS : 0));
   let target = c.cap ? Math.min(flat, c.cap + 15) : flat;
   if (m.pit && j > PIT.from - 25 && j < PIT.to) target = Math.min(target, PIT.limit);
   for (let k = 0; k < 56; k++) {

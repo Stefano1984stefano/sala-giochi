@@ -46,12 +46,14 @@
       <div class="chip right" id="times"></div>
       <canvas id="map" width="240" height="170"></canvas>
       <div id="gauges" class="chip" hidden><div>⛽<span><i id="fuel"></i></span></div><div>🛞<span><i id="tyres"></i></span></div><div>🔧<span><i id="body"></i></span></div></div>
+      <canvas id="dial" width="260" height="190" aria-label="Tachimetro" hidden></canvas>
       <div id="note"></div>
       <div id="lights"></div>
     </div>
     <div id="pad" hidden>
       <div class="steer"><button type="button" data-key="left" aria-label="Sinistra">◀</button><button type="button" data-key="right" aria-label="Destra">▶</button></div>
       <button type="button" data-key="turbo" id="turbo" hidden>TURBO</button>
+      <div class="shift" id="shift" hidden><button type="button" data-key="up" aria-label="Marcia su">▲</button><button type="button" data-key="down" aria-label="Marcia giù">▼</button></div>
       <div class="pedals"><button type="button" data-key="gas">GAS</button><button type="button" data-key="brake">FRENO</button></div>
     </div>
     <div id="screen" hidden></div>

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Game, DT, MAX_CARS, POINTS } from '../src/game.js';
-import { CARS, MENU, makeCar, stepCar, collide, drive } from '../src/physics.js';
+import { CARS, MENU, gearsOf, gearTop, makeCar, stepCar, collide, drive } from '../src/physics.js';
 import { TRACK, N, STEP, WALL, PIT, at, gridSlot, surfaceAt } from '../src/track.js';
 import { Predictor } from '../src/predict.js';
 
@@ -460,5 +460,30 @@ describe('livello difficile', () => {
     run(g, 8);
     expect(g.cars[0].boost).toBe(1);
     expect(g.cars[1].boost).toBeGreaterThan(1);
+  });
+});
+
+describe('partenza lampo e cambio', () => {
+  const start = (press) => {
+    const g = new Game([{ name: 'A', color: 0 }]);
+    g.action(0, { type: 'bots', n: 0 });
+    g.action(0, { type: 'go' });
+    while (g.phase === 'semaforo') { g.action(0, { type: 'in', s: 0, g: 1, b: 0, p: g.countdown <= press ? 1 : 0 }); g.step(1 / 60); }
+    g.step(1 / 60);
+    return g.cars[0];
+  };
+  it('gas all\'ultimo momento: si scatta', () => expect(start(0.5).turbo).toBeGreaterThan(0.5));
+  it('gas troppo presto: le ruote pattinano', () => { const c = start(3); expect(c.stall).toBeGreaterThan(0.5); expect(c.turbo).toBe(0); });
+  it('senza gas niente', () => { const c = start(-1); expect([c.stall, c.turbo]).toEqual([0, 0]); });
+  it('a mano la prima non supera il suo limite', () => {
+    const c = makeCar(7, gridSlot(0));
+    for (let i = 0; i < 240; i++) stepCar(c, { s: 0, g: 1, b: 0, m: 1 }, 1 / 120);
+    expect(Math.hypot(c.vx, c.vy)).toBeLessThan(gearTop(7, 1) + 5);
+    expect(c.gear).toBe(1);
+  });
+  it('il kart ha una marcia sola e la F1 resta la prima del menu', () => {
+    expect(gearsOf(CARS.findIndex((c) => c.id === 'kart'))).toBe(1);
+    expect(CARS[MENU[0]].id).toBe('f1');
+    expect(MENU).toHaveLength(CARS.length);
   });
 });
