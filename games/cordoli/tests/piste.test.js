@@ -8,7 +8,7 @@ const ids = Object.keys(TRACKS);
 const kind = (id) => CARS.findIndex((c) => c.id === id);
 
 describe('le piste', () => {
-  it('sono cinque, con Monaco e Suzuka', () => expect(ids).toEqual(['autodromo', 'sterrato', 'ponte', 'monaco', 'suzuka']));
+  it('sono sette, con Monaco, Suzuka, Zandvoort e Spa', () => expect(ids).toEqual(['autodromo', 'sterrato', 'ponte', 'monaco', 'suzuka', 'zandvoort', 'spa']));
 
   it.each(ids)('%s: anello chiuso e tratti separati (tranne all’incrocio)', (id) => {
     setTrack(id);
@@ -70,7 +70,7 @@ describe('lo sterrato', () => {
   it('sulla terra le auto scivolano più che sull’asfalto', () => {
     expect(yard(1, 450, 1, 'terra', 0.6).slide).toBeGreaterThan(yard(1, 450, 1, 'asfalto', 0.6).slide + 0.05);
   });
-  it('la rally sulla terra è più veloce della monoposto e della turismo', () => {
+  it('la rally sulla terra è più veloce di F1, F2 e della turismo', () => {
     const best = (id) => {
       const g = new Game([{ name: 'a', color: 0 }]);
       Object.assign(g, { track: 'sterrato', kind: kind(id), laps: 3 });
@@ -79,7 +79,8 @@ describe('lo sterrato', () => {
       return Math.min(...g.cars.map((c) => c.best));
     };
     const rally = best('rally');
-    expect(rally).toBeLessThan(best('monoposto'));
+    expect(rally).toBeLessThan(best('f1'));
+    expect(rally).toBeLessThan(best('f2'));
     expect(rally).toBeLessThan(best('turismo'));
   });
 });
@@ -136,6 +137,33 @@ describe('Monaco e Suzuka', () => {
     setTrack('suzuka');
     expect(TRACK.some((p) => p.z === 1)).toBe(true);
   });
+});
+
+it('Zandvoort: sulle sopraelevate si tiene di più', () => {
+  setTrack('zandvoort');
+  const lateral = (bank) => {
+    const i = TRACK.findIndex((p) => p.bank), p = TRACK[i];
+    const c = makeCar(1, { x: p.x, y: p.y, a: p.a, i, prog: i });
+    c.a += 0.6; c.vx = p.tx * 400; c.vy = p.ty * 400;
+    p.bank = bank;
+    stepCar(c, { g: 1 }, DT);
+    p.bank = true;
+    return Math.hypot(c.vx - p.tx * 400, c.vy - p.ty * 400);
+  };
+  expect(lateral(true)).toBeGreaterThan(lateral(false) * 1.1);
+  expect(Object.keys(TRACKS).filter((id) => { setTrack(id); return TRACK.some((p) => p.bank); })).toEqual(['zandvoort']);
+});
+
+it('Spa: è la pista più lunga, e ai box ci si ferma', () => {
+  const len = (id) => { setTrack(id); return N; };
+  expect(Math.max(...ids.map(len))).toBe(len('spa'));
+  const g = new Game([{ name: 'a', color: 0 }]);
+  Object.assign(g, { track: 'spa', kind: 0, pits: true, laps: 10 });
+  g.startRace();
+  g.players[0].online = false;
+  const stopped = new Set();
+  for (let t = 0; t < 200; t += 1 / 60) { g.step(1 / 60); g.cars.forEach((c, i) => { if (c.service > 0) stopped.add(i); }); }
+  expect(stopped.size).toBe(5);
 });
 
 it('Monaco: barriere a filo strada, aperte solo per i box', () => {

@@ -30,7 +30,7 @@ function number(g, x, n) {
 
 /** Ruote: quelle davanti girano con lo sterzo. */
 export function wheels(g, kind, steer) {
-  const T = CARS[kind], open = T.id === 'monoposto';
+  const T = CARS[kind], open = T.open;
   if (T.id === 'trattore' || T.id === 'bilico') { truckWheels(g, T, steer); return; }
   const dx = T.len * (open ? 0.27 : 0.3), dy = T.wid / 2 - (open ? 2 : 3);
   for (const [x, turn, big] of [[dx, steer * 0.45, open ? 0 : 0], [-dx, 0, open ? 2 : 0]]) {
@@ -48,7 +48,8 @@ export function body(g, kind, color, num) {
   g.lineJoin = 'round';
   if (T.id === 'rally') { rally(g, T, color, paint, num); return; }
   if (T.id === 'trattore' || T.id === 'bilico') { truck(g, T, color, paint, num); return; }
-  if (T.id === 'monoposto') {
+  if (T.id === 'f1') { formula1(g, T, color, paint, num); return; }
+  if (T.open) {
     box(g, L / 2 - 7, -W / 2 + 2, 7, W - 4, 2, shade(color, -0.35)); // alettone davanti
     box(g, -L / 2, -W / 2 + 4, 8, W - 8, 2, INK); // alettone dietro
     box(g, -L / 2 + 2, -W / 2 + 5, 4, W - 10, 1, shade(color, 0.1), null);
@@ -75,7 +76,24 @@ export function body(g, kind, color, num) {
     g.fillStyle = '#fff'; g.fillRect(-L / 2 + 3, -W / 2 + 2, L - 7, 2); g.fillRect(-L / 2 + 3, W / 2 - 4, L - 7, 2);
     number(g, -2.5, num);
   }
-  if (T.id !== 'monoposto') { g.fillStyle = '#fff6b0'; g.fillRect(L / 2 - 3, -W / 2 + 4, 2.5, 4); g.fillRect(L / 2 - 3, W / 2 - 8, 2.5, 4); }
+  if (!T.open) { g.fillStyle = '#fff6b0'; g.fillRect(L / 2 - 3, -W / 2 + 4, 2.5, 4); g.fillRect(L / 2 - 3, W / 2 - 8, 2.5, 4); }
+}
+
+/** La F1: più lunga e affilata, alettoni larghi, halo e pinna sul cofano. */
+function formula1(g, T, color, paint, num) {
+  const L = T.len, W = T.wid;
+  poly(g, [[L / 2, -4], [L / 2, 4], [L / 2 - 6, W / 2], [L / 2 - 10, W / 2], [L / 2 - 6, 0], [L / 2 - 10, -W / 2], [L / 2 - 6, -W / 2]], INK); // alettone davanti a freccia
+  g.fillStyle = color; for (const s of [-1, 1]) g.fillRect(L / 2 - 9, s * (W / 2 - 2.5) - 2, 5, 4);
+  box(g, -L / 2, -W / 2 + 2, 9, W - 4, 1.5, INK); // alettone dietro
+  g.fillStyle = '#fff'; g.fillRect(-L / 2 + 2, -W / 2 + 4, 3, W - 8);
+  poly(g, [[L / 2 - 1, -1.8], [L / 2 - 1, 1.8], [8, 4], [3, 10.5], [-8, 11], [-21, 4], [-21, -4], [-8, -11], [3, -10.5], [8, -4]], paint);
+  g.fillStyle = INK; for (const s of [-1, 1]) g.fillRect(1, s * 7.5 - 2, 3, 4); // prese d'aria
+  g.fillStyle = '#fff'; for (const s of [-1, 1]) g.fillRect(-11, s * 9 - 1, 11, 2);
+  box(g, -5, -4.5, 14, 9, 4.5, INK, null);
+  g.beginPath(); g.arc(0, 0, 3.7, 0, 7); g.fillStyle = '#ffd23f'; g.fill(); // casco
+  g.strokeStyle = '#c9cde0'; g.lineWidth = 1.8; // halo
+  g.beginPath(); g.arc(1, 0, 5, -2, 2); g.moveTo(6, 0); g.lineTo(11, 0); g.stroke();
+  number(g, -12, num);
 }
 
 const tyre = (g, x, y, w = 13, h = 7, turn = 0) => {
@@ -197,5 +215,7 @@ export function flag(g, code, x, y, w) {
   g.fillStyle = '#fff'; g.fillRect(x, y, w, h);
   if (code === 'mc') { g.fillStyle = '#ce1126'; g.fillRect(x, y, w, h / 2); }
   else if (code === 'jp') { g.fillStyle = '#bc002d'; g.beginPath(); g.arc(x + w / 2, y + h / 2, h * 0.3, 0, 7); g.fill(); }
+  else if (code === 'nl') { g.fillStyle = '#ae1c28'; g.fillRect(x, y, w, h / 3); g.fillStyle = '#21468b'; g.fillRect(x, y + (h * 2) / 3, w, h / 3); }
+  else if (code === 'be') { ['#171a2b', '#fdda24', '#ef3340'].forEach((c, k) => { g.fillStyle = c; g.fillRect(x + (w * k) / 3, y, w / 3, h); }); }
   g.strokeStyle = '#171a2b'; g.lineWidth = Math.max(1, w / 24); g.strokeRect(x, y, w, h);
 }

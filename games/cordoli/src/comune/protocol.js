@@ -1,6 +1,6 @@
-export const MAX_PLAYERS = 4;
+export const MAX_PLAYERS = 5;
 export const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-export const COLORS = ['#ff5a5f', '#2ec4ff', '#ffd23f', '#5fe08a'];
+export const COLORS = ['#ff5a5f', '#2ec4ff', '#ffd23f', '#5fe08a', '#a970ff'];
 export const makeCode = (random = Math.random) =>
   Array.from({ length: 4 }, () => CODE_LETTERS[Math.floor(random() * CODE_LETTERS.length)]).join('');
 export const normalizeCode = (s) =>

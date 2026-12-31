@@ -1,7 +1,7 @@
 import { startApp, $ } from './comune/app.js';
 import { sfx, unlockAudio, toggleMute, setTune, engine } from './comune/audio.js';
-import { Game, LAPS } from './game.js';
-import { CARS, LEVELS } from './physics.js';
+import { Game, LAPS, MAX_CARS } from './game.js';
+import { CARS, LEVELS, MENU } from './physics.js';
 import { N, at, TRACKS, setTrack } from './track.js';
 import { Predictor, ahead } from './predict.js';
 import { Renderer, trackThumb } from './render.js';
@@ -77,22 +77,24 @@ function panel(html) {
 }
 const opt = (a, label, on, extra = '') => `<button type="button" data-a='${JSON.stringify(a)}' class="${on ? 'on' : ''}" ${extra}>${label}</button>`;
 
-const stars = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
+const stars = (n) => '★'.repeat(n) + '☆'.repeat(4 - n);
 function choiceHtml() {
   const boss = app.isHost(), me = view.players[seat];
   if (!me) return '';
-  const cars = CARS.map((c, i) => opt({ type: 'class', kind: i }, `<canvas width="180" height="84" data-kind="${i}" data-color="${me.color}"></canvas><b>${c.name}</b>`, view.kind === i, boss ? '' : 'disabled')).join('');
+  const cars = MENU.map((i) => opt({ type: 'class', kind: i }, `<canvas width="180" height="84" data-kind="${i}" data-color="${me.color}"></canvas><b>${CARS[i].name}</b>`, view.kind === i, boss ? '' : 'disabled')).join('');
   const tracks = Object.entries(TRACKS).map(([id, t]) => opt({ type: 'track', id }, `<canvas width="180" height="120" data-track="${id}"></canvas><b>${t.name}</b>`, view.track === id, boss ? '' : 'disabled')).join('');
   const car = CARS[view.kind];
   const about = `<p class="sub">${TRACKS[view.track].note}</p>`;
   const stats = `<p class="sub"><b>${car.name}:</b> ${car.note}<br><span class="stat">Velocità ${stars(car.stars[0])} · Curve ${stars(car.stars[1])} · Freni ${stars(car.stars[2])}</span></p>`;
+  const people = view.players.length, bots = view.grid.length - people;
   const grid = view.grid.map((e) => `<li style="border-color:${PAINT[e.color]}">${esc(e.name)}${view.players[e.seat] ? '' : ' 🤖'}</li>`).join('');
   const host = boss ? `<div class="opts"><span>Giri</span>${LAPS.map((n) => opt({ type: 'laps', n }, n, view.laps === n)).join('')}</div>
       <div class="opts"><span>Soste ai box</span>${opt({ type: 'pits', on: true }, 'Sì', view.pits)}${opt({ type: 'pits', on: false }, 'No', !view.pits)}</div>
       ${view.pits ? '<p class="sub">Gomme e benzina si consumano. Un pieno basta per circa 4 giri: la corsia dei box è a sinistra sul rettilineo.</p>' : ''}
-      <div class="opts"><span>Auto del computer</span>${opt({ type: 'bots', on: true }, 'Sì', view.bots)}${opt({ type: 'bots', on: false }, 'No', !view.bots)}</div>
-      ${view.bots ? `<div class="opts"><span>Bravura</span>${LEVELS.map((l, n) => opt({ type: 'level', n }, l.name, view.level === n)).join('')}</div>` : ''}`
-    : `<p class="sub">${view.laps} giri · ${view.pits ? 'con soste ai box' : 'senza soste'} · ${view.bots ? `computer: ${LEVELS[view.level].name}` : 'senza auto del computer'}</p>`;
+      <div class="opts"><span>Auto del computer</span>${Array.from({ length: MAX_CARS - people + 1 }, (_, n) => opt({ type: 'bots', n }, n || 'Nessuna', bots === n)).join('')}</div>
+      <p class="sub">In pista: ${view.grid.length} auto su ${MAX_CARS}.</p>
+      ${bots ? `<div class="opts"><span>Bravura</span>${LEVELS.map((l, n) => opt({ type: 'level', n }, l.name, view.level === n)).join('')}</div>` : ''}`
+    : `<p class="sub">${view.laps} giri · ${view.pits ? 'con soste ai box' : 'senza soste'} · ${bots ? `${bots} auto del computer (${LEVELS[view.level].name})` : 'senza auto del computer'}</p>`;
   return `<div class="card"><h2>${boss ? 'Prepara la gara' : `${TRACKS[view.track].name} · ${car.name}`}</h2>
     <div class="cars tracks">${tracks}</div>${about}
     <div class="cars">${cars}</div>${stats}
@@ -102,7 +104,7 @@ function choiceHtml() {
 }
 
 function resultsHtml() {
-  const rows = view.results.map((r, k) => `<li style="border-color:${PAINT[r.color]}"><b>${['🥇', '🥈', '🥉', '4°'][k]}</b> ${esc(r.name)}<span>${r.time ? time(r.time) : 'non arrivato'}<small>${k && r.time && view.results[0].time ? `distacco ${(r.time - view.results[0].time).toFixed(1)} s · ` : ''}giro migliore ${time(r.best)}</small></span></li>`).join('');
+  const rows = view.results.map((r, k) => `<li style="border-color:${PAINT[r.color]}"><b>${['🥇', '🥈', '🥉', '4°', '5°'][k]}</b> ${esc(r.name)}<span>${r.time ? time(r.time) : 'non arrivato'}<small>${k && r.time && view.results[0].time ? `distacco ${(r.time - view.results[0].time).toFixed(1)} s · ` : ''}giro migliore ${time(r.best)}</small></span></li>`).join('');
   const record = +pref.get(`record-${view.track}-${view.kind}`, 0);
   return `<div class="card"><h2>🏁 Classifica</h2><ul class="res">${rows}</ul>${record ? `<p class="sub">Il tuo record sul giro (${TRACKS[view.track].name}, ${CARS[view.kind].name}): ${time(record)}</p>` : ''}
     ${app.isHost() ? '<button type="button" class="go" data-a=\'{"type":"again"}\'>Rivincita</button>' : '<p class="sub">Aspetta la rivincita…</p>'}</div>`;

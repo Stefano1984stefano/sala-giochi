@@ -1,6 +1,7 @@
 // La pista e gli effetti.
-import { ID, TRACK, N, WIDTH, KERB, WALL, PIT, WORLD, INFO, at, setTrack } from './track.js';
+import { ID, TRACK, N, WIDTH, KERB, WALL, PIT, WORLD, INFO, at, inPit, setTrack } from './track.js';
 import { CARS, trailerAt } from './physics.js';
+import { MAX_CARS } from './game.js';
 import { drawCar, flag, PAINT } from './art.js';
 
 const rnd = (seed) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -53,30 +54,41 @@ function build() {
   const tyres = [];
   for (const side of INFO.city ? [] : [-1, 1]) {
     for (let i = 0; i < N; i += 2) {
-      const s = at(i), x = s.x + s.nx * (WALL + 9) * side, y = s.y + s.ny * (WALL + 9) * side;
+      const s = at(i), out = (side < 0 && inPit(i) ? Math.max(WALL, PIT.far + 12) : WALL) + 9; // mai sulla corsia dei box
+      const x = s.x + s.nx * out * side, y = s.y + s.ny * out * side;
       if (!s.z && distToTrack(x, y) > WALL - 6) tyres.push({ x, y, c: ['#22242e', '#22242e', earth ? '#c9822f' : '#e8344a', '#f4f4f8'][(i >> 2) % 4] });
     }
   }
   const wet = (x, y, m) => (INFO.water ?? []).some(([wx, wy, w, h]) => x > wx - m && x < wx + w + m && y > wy - m && y < wy + h + m);
   const dir = INFO.west ? -1 : 1; // da che parte si passa il traguardo
   const mirror = (x, w) => (dir > 0 ? x : 2 * INFO.start[0] - x - w);
+  const paddock = (x, y, r) => (INFO.stands ?? []).some(([sx, sy2, w]) => x > sx - r && x < sx + w + r && y > sy2 - r - 20 && y < sy2 + 108 + r)
+    || (x > mirror(1300, 1900) - r && x < mirror(1300, 1900) + 1900 + r && Math.abs(y - sy) < 390 + r);
   const trees = [];
-  const greens = earth ? ['#7d8f3c', '#94a04a', '#6c7f34', '#a98b4f'] : ['#2f8f4e', '#3da45a', '#277a45', '#56b35c'];
-  for (let k = 0; k < 900 && trees.length < (INFO.city ? 0 : 190); k++) {
-    const x = random() * (WORLD.w + 600) - 300, y = random() * (WORLD.h + 600) - 300, r = (earth ? 15 : 22) + random() * 26;
+  const forest = INFO.scene === 'bosco', dunes = INFO.scene === 'dune';
+  const greens = forest ? ['#1f6b42', '#2a7a4a', '#185a38', '#3b8a4f'] : dunes ? ['#7f9a4a', '#93a955', '#6d8a42', '#a5b064'] : earth ? ['#7d8f3c', '#94a04a', '#6c7f34', '#a98b4f'] : ['#2f8f4e', '#3da45a', '#277a45', '#56b35c'];
+  for (let k = 0; k < (forest ? 3000 : 900) && trees.length < (INFO.city ? 0 : forest ? 620 : 190); k++) {
+    const x = random() * (WORLD.w + 600) - 300, y = random() * (WORLD.h + 600) - 300, r = (earth || dunes ? 13 : 22) + random() * 26;
     const pit = x > mirror(1300, 1900) && x < mirror(1300, 1900) + 1900 && Math.abs(y - sy) > 120 && Math.abs(y - sy) < 390;
-    if (distToTrack(x, y) > WALL + r + 40 && !pit && !wet(x, y, r)) trees.push({ x, y, r, c: greens[k % 4] });
+    if (distToTrack(x, y) > WALL + r + 40 && !pit && !wet(x, y, r) && !(dunes && paddock(x, y, r))) trees.push({ x, y, r, c: greens[k % 4] });
   }
+  // Le dune: macchie di sabbia chiara nell'erba, lontano dalla pista.
+  const sands = [];
+  for (let k = 0; dunes && k < 500 && sands.length < 90; k++) {
+    const x = random() * (WORLD.w + 600) - 300, y = random() * (WORLD.h + 600) - 300, r = 50 + random() * 90;
+    if (distToTrack(x, y) > WALL + r + 25 && !paddock(x, y, r)) sands.push({ x, y, r, s: 0.45 + random() * 0.3, a: random() * 3 });
+  }
+  const sloped = TRACK.some((p) => p.bank) ? runs((i) => at(i).bank).map(([a, b]) => { const s = Math.sign(at((a + b) >> 1).k); return [-0.36, -0.12, 0.12, 0.36].map((f) => loop(f * WIDTH * s, a, b)); }) : [];
   const crowd = [];
   // Tribune e box: solo dove non coprono la pista.
   const free = (x, y, w, h) => [0, 0.25, 0.5, 0.75, 1].every((f) => [y, y + h].every((yy) => distToTrack(x + w * f, yy) > WIDTH / 2 + 30));
-  const stands = [[1450, 230, 520], [2150, 240, 520], [2850, 225, 320]]
+  const stands = INFO.stands ?? [[1450, 230, 520], [2150, 240, 520], [2850, 225, 320]]
     .map(([x, off, w]) => [mirror(x, w), dir > 0 ? sy + off : sy - off - 108, w])
     .filter(([x, y, w]) => free(x, y, w, 108));
   const boxes = Array.from({ length: 8 }, (_, k) => [mirror(1430 + k * 180, 160), dir > 0 ? sy - 330 : sy + 240, k])
     .filter(([x, y]) => free(x, y, 160, 90));
   for (const [x, y, w] of stands) {
-    for (let r = 0; r < 4; r++) for (let c = 8; c < w - 8; c += 13) if (random() < 0.82) crowd.push({ x: x + c, y: y + 14 + r * 17, c: PAINT[Math.floor(random() * 6)], f: random() * 7 });
+    for (let r = 0; r < 4; r++) for (let c = 8; c < w - 8; c += 13) if (random() < 0.82) crowd.push({ x: x + c, y: y + 14 + r * 17, c: dunes && random() < 0.75 ? '#ff8a1f' : PAINT[Math.floor(random() * 6)], f: random() * 7 });
   }
   // I palazzi di Monaco: tetti uno accanto all'altro, fino al guard-rail.
   const blocks = [];
@@ -104,7 +116,7 @@ function build() {
     for (let i = a; i <= b; i += 3) bridge.planks.push(at(i));
   }
   return {
-    earth, rails, blocks, kerbs, gravel, dirt, banks, ruts, lines, tyres: tyres.filter((t) => !wet(t.x, t.y, 0)), trees, crowd, stands, boxes, bridge,
+    earth, sands, sloped, rails, blocks, kerbs, gravel, dirt, banks, ruts, lines, tyres: tyres.filter((t) => !wet(t.x, t.y, 0)), trees, crowd, stands, boxes, bridge,
     tunnel: TRACK.some((p) => p.tunnel) ? loop(0, TRACK.findIndex((p) => p.tunnel), TRACK.findLastIndex((p) => p.tunnel)) : null,
     lamps: TRACK.filter((p, i) => p.tunnel && i % 5 === 0),
     road: loop(),
@@ -136,7 +148,7 @@ export function trackThumb(canvas, id) {
     g.stroke();
   }
   g.restore();
-  if (INFO.flag) flag(g, INFO.flag, canvas.width - 40, 4, 36);
+  if (INFO.flag) flag(g, INFO.flag, INFO.flagLeft ? 4 : canvas.width - 40, 4, 36);
   setTrack(before);
 }
 
@@ -244,6 +256,12 @@ export class Renderer {
     g.fillStyle = 'rgba(255,255,255,.055)';
     if (!art.earth && !INFO.city) for (let x = Math.floor(x0 / 240) * 240; x < x0 + size; x += 240) g.fillRect(x, y0, 120, size);
 
+    for (const d of art.sands) {
+      if (!seen(d.x, d.y, 150)) continue;
+      g.fillStyle = 'rgba(90,80,40,.2)'; g.beginPath(); g.ellipse(d.x + 8, d.y + 12, d.r, d.r * d.s, d.a, 0, 7); g.fill();
+      g.fillStyle = sand; g.beginPath(); g.ellipse(d.x, d.y, d.r, d.r * d.s, d.a, 0, 7); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.22)'; g.beginPath(); g.ellipse(d.x - d.r * 0.15, d.y - d.r * 0.12, d.r * 0.6, d.r * d.s * 0.5, d.a, 0, 7); g.fill();
+    }
     g.lineJoin = 'round'; g.lineCap = 'round';
     g.strokeStyle = sand; g.lineWidth = 92; for (const p of art.gravel) g.stroke(p);
     // Corsia dei box.
@@ -258,6 +276,8 @@ export class Renderer {
     g.strokeStyle = 'rgba(40,45,55,.35)'; g.lineWidth = WIDTH + 8; g.stroke(art.road);
     g.strokeStyle = asphalt; g.lineWidth = WIDTH; g.stroke(art.road);
     g.strokeStyle = 'rgba(20,22,30,.12)'; g.lineWidth = 70; g.stroke(art.road); // gomma sulla traiettoria
+    // Sopraelevate: più chiare all'esterno (in alto), più scure all'interno.
+    for (const bands of art.sloped) bands.forEach((p, k) => { g.strokeStyle = ['rgba(255,255,255,.2)', 'rgba(255,255,255,.09)', 'rgba(0,0,0,.08)', 'rgba(0,0,0,.2)'][k]; g.lineWidth = WIDTH * 0.24; g.stroke(p); });
     for (const p of art.dirt) { g.strokeStyle = mud; g.lineWidth = WIDTH + 2; g.stroke(p); }
     for (const p of art.banks) { g.strokeStyle = '#6f4a28'; g.lineWidth = 9; g.stroke(p); g.setLineDash([14, 20]); g.strokeStyle = '#e0b87c'; g.lineWidth = 5; g.stroke(p); g.setLineDash([]); }
     for (const p of art.ruts) { g.strokeStyle = 'rgba(70,42,18,.22)'; g.lineWidth = 13; g.stroke(p); }
@@ -393,7 +413,7 @@ export class Renderer {
     }
     g.restore();
     g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 4; g.lineCap = 'butt';
-    for (let k = 0; k < 4; k++) {
+    for (let k = 0; k < MAX_CARS; k++) {
       const i = N - 5 - k * 4, s = at(i), side = k % 2 ? 40 : -40;
       g.save(); g.translate(s.x + s.nx * side, s.y + s.ny * side); g.rotate(s.a);
       g.beginPath(); g.moveTo(14, -24); g.lineTo(34, -24); g.lineTo(34, 24); g.lineTo(14, 24); g.stroke();

@@ -1,13 +1,14 @@
 // La gara. La fa girare chi crea la stanza (l'arbitro).
 import { N, STEP, TRACKS, setTrack, gridSlot } from './track.js';
+import { MAX_PLAYERS } from './comune/protocol.js';
 import { CARS, LEVELS, makeCar, stepCar, collide, drive, totalLength } from './physics.js';
 
-export const MIN_CARS = 3;
+export const MAX_CARS = MAX_PLAYERS; // auto in pista, tra giocatori e computer
 export const DT = 1 / 120;
 export const LIGHTS = 4; // secondi del semaforo
 export const LAPS = [3, 5, 10];
 const MARK = 4; // ogni quanti campioni di pista si prende il tempo, per i distacchi
-const BOT_NAMES = ['Turbo', 'Saetta', 'Fulmine'];
+const BOT_NAMES = ['Turbo', 'Saetta', 'Fulmine', 'Razzo'];
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Number(v) || 0));
 
 export class Game {
@@ -18,7 +19,7 @@ export class Game {
     setTrack(this.track);
     this.laps = 3;
     this.level = 1;
-    this.bots = true; // auto del computer nei posti liberi
+    this.bots = MAX_CARS - 1; // quante auto del computer si vorrebbero: entrano nei posti liberi
     this.pits = false; // gomme e benzina, con soste ai box
     this.over = false;
     this.outbox = [];
@@ -54,14 +55,14 @@ export class Game {
     else if (a.type === 'track' && this.phase === 'scelta' && Object.hasOwn(TRACKS, a.id)) { this.track = a.id; setTrack(a.id); }
     else if (a.type === 'laps' && this.phase === 'scelta' && LAPS.includes(a.n)) this.laps = a.n;
     else if (a.type === 'pits' && this.phase === 'scelta') this.pits = !!a.on;
-    else if (a.type === 'bots' && this.phase === 'scelta') this.bots = !!a.on;
+    else if (a.type === 'bots' && this.phase === 'scelta' && Number.isInteger(a.n) && a.n >= 0 && a.n < MAX_CARS) this.bots = a.n;
     else if (a.type === 'level' && this.phase === 'scelta' && LEVELS[a.n]) this.level = a.n;
     else if (a.type === 'go' && this.phase === 'scelta') this.startRace();
     else if (a.type === 'again' && this.phase === 'fine') { this.phase = 'scelta'; this.cars = []; this.results = null; }
   }
 
   grid() {
-    const n = this.bots ? Math.max(MIN_CARS, this.players.length) : this.players.length;
+    const n = Math.min(MAX_CARS, this.players.length + this.bots);
     const used = new Set(this.players.map((p) => p.color));
     const free = [0, 1, 2, 3, 4, 5].filter((c) => !used.has(c));
     let bot = 0;
@@ -81,7 +82,7 @@ export class Game {
     this.cars = list.map((e) => {
       const k = order.indexOf(e);
       const c = makeCar(e.kind, gridSlot(k, gap));
-      return Object.assign(c, { pits: this.pits, lastLap: false, color: e.color, name: e.name, input: { s: 0, g: 0, b: 0 }, ack: 0, age: 0, done: 0, lap: 0, lapStart: 0, mark: -Infinity, times: new Map(), last: 0, best: 0, bot: { base: [-28, 28, 0, 14][e.seat], lane: 0, stuck: 0, back: 0 } });
+      return Object.assign(c, { pits: this.pits, lastLap: false, color: e.color, name: e.name, input: { s: 0, g: 0, b: 0 }, ack: 0, age: 0, done: 0, lap: 0, lapStart: 0, mark: -Infinity, times: new Map(), last: 0, best: 0, bot: { base: [-28, 28, 0, 14, -14][e.seat], lane: 0, stuck: 0, back: 0 } });
     });
     this.phase = 'semaforo';
     this.countdown = LIGHTS;
