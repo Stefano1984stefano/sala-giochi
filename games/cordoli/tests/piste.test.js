@@ -1,14 +1,14 @@
 import { describe, it, expect, afterAll } from 'vitest';
 import { Game, DT } from '../src/game.js';
 import { CARS, makeCar, stepCar, collide, trailerAt, totalLength } from '../src/physics.js';
-import { TRACKS, TRACK, N, STEP, WALL, WIDTH, INFO, setTrack, gridSlot, at } from '../src/track.js';
+import { TRACKS, TRACK, N, STEP, WALL, WIDTH, INFO, setTrack, gridSlot, at, surprise, newSurprise } from '../src/track.js';
 
 afterAll(() => setTrack('autodromo'));
 const ids = Object.keys(TRACKS);
 const kind = (id) => CARS.findIndex((c) => c.id === id);
 
 describe('le piste', () => {
-  it('sono dieci', () => expect(ids).toEqual(['autodromo', 'sterrato', 'ponte', 'monaco', 'suzuka', 'zandvoort', 'spa', 'monza', 'interlagos', 'ovale']));
+  it('sono tredici', () => expect(ids).toEqual(['autodromo', 'sterrato', 'ponte', 'monaco', 'suzuka', 'zandvoort', 'spa', 'monza', 'interlagos', 'ovale', 'montagna', 'citta', 'sorpresa']));
 
   it.each(ids)('%s: anello chiuso e tratti separati (tranne all’incrocio)', (id) => {
     setTrack(id);
@@ -180,4 +180,39 @@ it('Monaco: barriere a filo strada, aperte solo per i box', () => {
     game.cars.forEach((c, i) => { if (c.service > 0 && !was[i]) stops[i]++; was[i] = c.service > 0; });
   }
   expect(Math.min(...stops.slice(1))).toBeGreaterThan(0);
+});
+
+describe('piste nuove', () => {
+  it('sul ghiaccio si scivola e il computer frena prima', () => {
+    expect(yard(1, 300, 1, 'ghiaccio', 0.6).slide).toBeGreaterThan(yard(1, 300, 1, 'asfalto', 0.6).slide + 0.05);
+    setTrack('montagna');
+    const share = TRACK.filter((p) => p.ice).length / N;
+    expect(share).toBeGreaterThan(0.05);
+    expect(share).toBeLessThan(0.25);
+  });
+  it('a sorpresa: stesso numero stessa pista, numero nuovo a ogni gara', () => {
+    const shape = (seed) => { surprise(seed); setTrack('sorpresa'); return TRACK.map((p) => `${p.x.toFixed(3)},${p.y.toFixed(3)}`).join(' '); };
+    const [a, b] = [newSurprise(), newSurprise()], first = shape(a);
+    expect(shape(b)).not.toBe(first);
+    expect(shape(a)).toBe(first);
+    const g = new Game([{ name: 'a', color: 0 }, { name: 'b', color: 1 }]);
+    g.action(0, { type: 'track', id: 'sorpresa' }); g.action(0, { type: 'qualify', on: true }); g.action(0, { type: 'go' });
+    const seed = g.view().seed;
+    g.action(0, { type: 'restart' });
+    expect(g.view().seed).toBe(seed); // ricominciata a metà: la stessa
+    g.finish(); g.action(0, { type: 'next' });
+    expect(g.view().seed).toBe(seed); // dopo la qualifica si corre lì
+    g.finish(); g.action(0, { type: 'restart' });
+    expect(g.view().seed).not.toBe(seed); // rivincita: pista nuova
+  });
+  it('dieci piste a sorpresa: i robot arrivano in fondo', () => {
+    for (let k = 0; k < 10; k++) {
+      const g = new Game([{ name: 'a', color: 0 }]);
+      Object.assign(g, { track: 'sorpresa', kind: k % CARS.length, laps: 1 });
+      g.startRace(); g.setOnline(0, false);
+      g.finish = () => {}; // si guardano tutte le auto fino in fondo
+      for (let t = 0; t < 150 && !g.cars.every((c) => c.done); t += 1 / 30) g.step(1 / 30);
+      expect(g.cars.filter((c) => c.done).length, `numero ${g.seed}`).toBe(5);
+    }
+  }, 30000);
 });

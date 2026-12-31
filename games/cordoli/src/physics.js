@@ -24,11 +24,12 @@ export const SURFACES = {
   asfalto: { grip: 1, top: 1, drag: 0.03, hold: 9 },
   cordolo: { grip: 0.9, top: 1, drag: 0.06, hold: 9 },
   terra: { grip: 1, top: 0.92, drag: 0.07, hold: 5 }, // presa per il fattore `dirt` del mezzo
+  ghiaccio: { grip: 0.42, top: 1, drag: 0.02, hold: 5 },
   erba: { grip: 0.52, top: 0.55, drag: 0.5, hold: 6 },
   ghiaia: { grip: 0.45, top: 0.36, drag: 1.3, hold: 6 },
 };
 // Sul bagnato: quanta presa resta su ogni fondo.
-const WET = { asfalto: 0.72, cordolo: 0.6, terra: 0.85, erba: 0.85, ghiaia: 0.9 };
+const WET = { asfalto: 0.72, cordolo: 0.6, terra: 0.85, ghiaccio: 0.9, erba: 0.85, ghiaia: 0.9 };
 export const BANK = 1.3; // quanta presa in più danno le curve sopraelevate
 const gripOn = (T, surf, i, wet) => (wet ? WET[surf] : 1) * SURFACES[surf].grip * (surf === 'terra' ? T.dirt : 1) * (surf === 'asfalto' && at(i).bank ? BANK : 1);
 
@@ -310,7 +311,7 @@ export function drive(c, others, level, dt) {
   for (let k = 0; k < 56; k++) {
     const p = at(c.i + k), bend = Math.abs(p.k);
     if (bend < 1 / 4000) continue;
-    const G = gripOn(T, p.dirt ? 'terra' : 'asfalto', c.i + k, c.wet);
+    const G = gripOn(T, p.ice ? 'ghiaccio' : p.dirt ? 'terra' : 'asfalto', c.i + k, c.wet);
     const side = Math.min(T.grip, R ? R.grip * 0.92 : Infinity) * G * c.boost * (1 - 0.32 * c.wear);
     const corner = Math.sqrt((side * L.corner) / bend);
     target = Math.min(target, Math.sqrt(corner ** 2 + 2 * T.brake * c.boost * Math.max(0.55, G) * (L.brake ?? 0.55) * Math.max(0, k * STEP - 50)));

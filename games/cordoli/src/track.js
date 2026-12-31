@@ -120,7 +120,66 @@ export const TRACKS = {
     corners: [[6000, 3400, 1050], [6000, 700, 1050], [500, 700, 1050], [500, 3400, 1050]],
     banks: [[4950, 2050, 1700], [1550, 2050, 1700]],
   },
+  montagna: {
+    name: 'Passo Gelato', note: 'Montagna innevata: tornanti uno dietro l\'altro e lastre di ghiaccio, azzurre. Piano sul ghiaccio!', width: 156, run: 46, start: [1700, 3150], world: { w: 4400, h: 3600 }, scene: 'neve',
+    corners: [
+      [3950, 3150, 230], [3950, 2640, 200], [1750, 2500, 170], [1750, 2020, 170], [3750, 1880, 170], [3750, 1400, 170],
+      [1950, 1260, 170], [1950, 780, 170], [3700, 760, 160], [3700, 320, 160], [900, 320, 260], [480, 1000, 260],
+      [1050, 1550, 220], [480, 2150, 260], [560, 3150, 280],
+    ],
+    ice: [[2900, 2575, 150], [1760, 2260, 130], [2700, 1950, 150], [2750, 1330, 150], [2500, 320, 170], [760, 1280, 150], [520, 2650, 150]],
+  },
+  citta: {
+    name: 'Città di notte', note: 'Strade strette tra i grattacieli, luci al neon e fari: qui è sempre notte.', width: 150, run: 8, city: true, neon: true, night: true, start: [1500, 2900], world: { w: 4200, h: 3300 },
+    corners: [
+      [3700, 2900, 170], [3700, 2150, 140], [2850, 2150, 130], [2850, 1550, 130], [3750, 1550, 150], [3750, 480, 190],
+      [2250, 480, 140], [2250, 1050, 125], [1500, 1050, 125], [1500, 420, 140], [450, 420, 180], [450, 1600, 140],
+      [1450, 1600, 130], [1450, 2200, 130], [450, 2200, 140], [450, 2900, 180],
+    ],
+  },
+  // La pista a sorpresa: la si inventa a ogni gara (vedi `surprise`).
+  sorpresa: { name: 'A sorpresa', note: 'Una pista nuova ogni volta, inventata sul momento: nessuno la conosce!' },
 };
+
+/** Inventa una pista: un anello di punti attorno a un centro, con il rettilineo del via in basso. */
+function invent(seed) {
+  let s = (seed % 2147483646) + 1;
+  const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  for (let k = 0; k < 5; k++) rnd();
+  const w = 5200, h = 4000, base = 3550, n = 7 + Math.floor(rnd() * 5);
+  const flip = rnd() < 0.5 ? 1 : 0;
+  const smooth = [[1350, base], [1950, base], [2600, base], [3200, base], [3750, base]];
+  for (let k = 0; k < n; k++) {
+    // Da destra in basso, in su e poi a sinistra: gli angoli crescono sempre, così la pista non si incrocia.
+    const a = 0.62 - ((k + 0.25 + rnd() * 0.5) / n) * (Math.PI + 1.24), r = ((k + flip) % 2 ? 0.5 : 0.76) + rnd() * 0.24; // un po' dentro e un po' fuori
+    smooth.push([Math.round(w / 2 + Math.cos(a) * 2250 * r), Math.round(2050 + Math.sin(a) * 1750 * r)]);
+  }
+  const look = Math.floor(rnd() * 5);
+  return { ...[{}, { scene: 'bosco' }, { scene: 'dune' }, { scene: 'neve' }, { theme: 'terra', dirt: true }][look],
+    width: 155 + Math.round(rnd() * 25), run: 60, start: [1950, base], world: { w, h }, smooth };
+}
+/** La pista è buona se le curve non sono troppo strette e i tratti non si toccano. */
+function sound(def) {
+  const t = trace(def), M = t.length, wall = def.width + def.run * 2 + 20;
+  if (M < 650 || t.some((p) => Math.abs(p.k) > 1 / 100 || p.x < 180 || p.y < 180 || p.x > def.world.w - 180 || p.y > def.world.h - 180)) return false;
+  for (let i = 0; i < M; i += 4) for (let j = i + 50; j < M; j += 4) if (M - (j - i) >= 50 && Math.hypot(t[i].x - t[j].x, t[i].y - t[j].y) < wall) return false;
+  return true;
+}
+let current = 0;
+/** Mette in pista quella con questo numero: tutti i telefoni con lo stesso numero hanno la stessa. */
+export function surprise(seed) {
+  if (seed === current || !(seed > 0)) return;
+  current = seed;
+  const { name, note } = TRACKS.sorpresa;
+  TRACKS.sorpresa = { name, note, ...invent(seed) };
+  cache.delete('sorpresa');
+  if (ID === 'sorpresa') { ID = null; setTrack('sorpresa'); }
+}
+/** Un numero nuovo, che dà una pista su cui si corre bene. */
+export function newSurprise(random = Math.random) {
+  for (let k = 0; k < 4000; k++) { const seed = 1 + Math.floor(random() * 2e9); if (sound(invent(seed))) return seed; }
+  return 1;
+}
 
 function spline(p0, p1, p2, p3, t) {
   const t2 = t * t, t3 = t2 * t;
@@ -132,7 +191,7 @@ function outline(def) {
   const out = [];
   if (def.smooth) {
     const P = def.smooth, n = P.length;
-    for (let i = 0; i < n; i++) for (let j = 0; j < 100; j++) out.push([...spline(P[(i + n - 1) % n], P[i], P[(i + 1) % n], P[(i + 2) % n], j / 100), false]);
+    for (let i = 0; i < n; i++) for (let j = 0; j < 100; j++) out.push([...spline(P[(i + n - 1) % n], P[i], P[(i + 1) % n], P[(i + 2) % n], j / 100), !!def.dirt]);
     return out;
   }
   const C = def.corners, n = C.length;
@@ -161,8 +220,8 @@ function outline(def) {
   return out;
 }
 
-function build(id) {
-  const def = TRACKS[id];
+const build = (id) => trace(TRACKS[id]);
+function trace(def) {
   const fine = outline(def);
   const lengths = [0];
   for (let i = 1; i <= fine.length; i++) {
@@ -198,6 +257,7 @@ function build(id) {
     const tu = def.tunnel;
     if (tu && Math.abs(p.x - tu.x) < 260 && Math.abs(p.y - tu.y) < tu.half) p.tunnel = true;
     if (def.banks?.some(([x, y, r]) => Math.hypot(p.x - x, p.y - y) < r) && p.curve) p.bank = true;
+    if (def.ice?.some(([x, y, r]) => Math.hypot(p.x - x, p.y - y) < r)) p.ice = true;
     const br = def.bridge;
     if (br && Math.abs(p.tx) < 0.3 && Math.abs(p.x - br.x) < 30 && Math.abs(p.y - br.y) < br.half) p.z = 1;
   });
@@ -217,6 +277,7 @@ export function setTrack(id) {
   PIT = { from: -30, to: 55, near: WIDTH / 2 + 14, far: WIDTH / 2 + 74, stop: 12, limit: 230, time: 3,
     lead: INFO.city ? 0 : 40, ...INFO.pit }; // quanto prima il computer si sposta verso i box (in città la barriera è chiusa)
 }
+surprise(1843820312);
 setTrack('autodromo');
 
 export const at = (i) => TRACK[((Math.round(i) % N) + N) % N];
@@ -240,7 +301,7 @@ export const offset = (x, y, i) => (x - TRACK[i].x) * TRACK[i].nx + (y - TRACK[i
 
 export function surfaceAt(i, d) {
   const a = Math.abs(d), p = TRACK[i];
-  if (a <= WIDTH / 2) return p.dirt ? 'terra' : 'asfalto';
+  if (a <= WIDTH / 2) return p.ice ? 'ghiaccio' : p.dirt ? 'terra' : 'asfalto';
   if (d < 0 && inPit(i) && a <= PIT.far + 8) return 'asfalto';
   if (!p.dirt && p.curve && a <= WIDTH / 2 + KERB) return 'cordolo';
   if (p.curve && Math.sign(d) === -Math.sign(p.k)) return 'ghiaia';

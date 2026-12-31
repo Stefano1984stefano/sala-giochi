@@ -2,7 +2,7 @@ import { startApp, $ } from './comune/app.js';
 import { sfx, unlockAudio, toggleMute, setTune, engine } from './comune/audio.js';
 import { Game, LAPS, MAX_CARS, CUPS, POINTS } from './game.js';
 import { CARS, LEVELS, MENU } from './physics.js';
-import { N, at, TRACKS, setTrack } from './track.js';
+import { N, at, TRACKS, setTrack, surprise } from './track.js';
 import { Predictor, ahead } from './predict.js';
 import { Renderer, trackThumb } from './render.js';
 import { preview, PAINT } from './art.js';
@@ -280,11 +280,11 @@ function hud() {
 /** Registra il giro in corso e dice dov'è il fantasma del record. */
 function ghostNow(cars, t) {
   const me = cars[seat], c = view.cars[seat];
-  if (view.phase !== 'gara' || !c || c.done || c.out) return null;
+  if (view.phase !== 'gara' || !me || !c || c.done || c.out) return null;
   const clock = view.clock + Math.min(0.2, t - viewAt) - c.lapStart, name = view.players[seat].name;
   if (tapeLap !== `${view.race}-${c.lap}`) { tapeLap = `${view.race}-${c.lap}`; lastTape = tape; tape = []; }
   while (tape.length <= clock * 10) tape.push([Math.round(me.x), Math.round(me.y), Math.round(me.a * 100)]);
-  if (!shadow) return null;
+  if (!shadow || view.track === 'sorpresa') return null;
   const id = `${view.race}-${c.lap}-${name}-${view.track}-${view.kind}`;
   if (ghostId !== id) { ghostId = id; ghost = loadGhost(name, view.track, view.kind); }
   const at = ghostAt(ghost, clock);
@@ -374,6 +374,7 @@ const app = startApp({
   onView(v) {
     const was = view?.race, ended = v.phase === 'fine' && view?.phase === 'gara' && v.cup && !v.cup.next;
     if (view?.phase === 'gara' && v.phase === 'fine') saveRace(v, seat);
+    surprise(v.seed);
     view = v; viewAt = now();
     if (v.phase === 'semaforo' && was !== v.race) { keys.clear(); touch.clear(); paintPad(); renderer.clear(); predictor.reset(); cam = null; sent = ''; }
     if (v.cars.length && !app.isHost()) predictor.snapshot(v, seat, now()); else if (!v.cars.length) predictor.reset();
@@ -387,7 +388,7 @@ const app = startApp({
     else if (m.type === 'out') { sfx.out(); flash = { text: m.seat === seat ? '❌ Sei fuori! Guarda come finisce' : `❌ ${esc(m.name)} è fuori`, until: now() + 2.5 }; }
     else if (m.type === 'lap' || m.type === 'finish') {
       const name = view?.players[seat]?.name;
-      if (name && saveLap(name, view.track, view.kind, m.time)) {
+      if (name && view.track !== 'sorpresa' && saveLap(name, view.track, view.kind, m.time)) {
         // La notizia del giro può arrivare appena prima o appena dopo l'inizio di quello nuovo.
         const best = [tape, lastTape].find((x) => Math.abs(x.length / 10 - m.time) < 1);
         if (best) { saveGhost(name, view.track, view.kind, best); ghostId = ''; }

@@ -1,5 +1,5 @@
 // La gara. La fa girare chi crea la stanza (l'arbitro).
-import { N, STEP, TRACKS, setTrack, gridSlot } from './track.js';
+import { N, STEP, TRACKS, setTrack, gridSlot, surprise, newSurprise } from './track.js';
 import { MAX_PLAYERS } from './comune/protocol.js';
 import { CARS, LEVELS, makeCar, stepCar, collide, slipstream, drive, totalLength } from './physics.js';
 
@@ -40,6 +40,7 @@ export class Game {
     this.night = false; // gara di notte, con i fari
     this.damage = false; // troppi colpi e l'auto rallenta, finché non passa ai box
     this.safety = false; // safety car dopo gli incidenti grossi
+    this.seed = 0; // il numero della pista a sorpresa
     this.pace = null; // la safety car in pista: { p: metri dal via, t: da quanti secondi }
     this.calm = 0; // prima di questo momento non ne esce un'altra
     this.teams = false; // due squadre, si sommano i punti
@@ -153,6 +154,8 @@ export class Game {
 
   startRace() {
     if (this.cup) Object.assign(this, this.cup.races[this.cup.done]);
+    // A sorpresa: pista nuova a ogni gara, ma non tra la qualifica e la gara né se si ricomincia a metà.
+    if (this.track === 'sorpresa' && !this.pole && this.phase !== 'gara' && this.phase !== 'semaforo') { this.seed = newSurprise(); surprise(this.seed); }
     setTrack(this.track);
     const list = this.grid();
     this.quali = this.qualify && !this.pole && list.length > 1;
@@ -333,7 +336,7 @@ export class Game {
     const order = this.ranking(), gaps = this.gaps(order);
     return {
       phase: this.phase, race: this.race, laps: this.phase === 'scelta' ? this.laps : this.total, elim: this.elim, knock: this.phase !== 'scelta' && this.knock, meteo: this.meteo, qualify: this.qualify, quali: this.phase !== 'scelta' && this.quali, aero: this.aero, night: this.night, damage: this.damage, safety: this.safety, teams: this.teams, mate: this.mate, sides: this.phase === 'fine' ? this.sides : null,
-      pace: this.pace && { p: r(this.pace.p, 100), v: SAFETY.speed / STEP }, rain: this.phase !== 'scelta' && this.rain, kind: this.kind, track: this.track, level: this.level, bots: this.bots, pits: this.pits, countdown: this.phase === 'semaforo' ? Math.ceil(this.countdown) : 0,
+      pace: this.pace && { p: r(this.pace.p, 100), v: SAFETY.speed / STEP }, rain: this.phase !== 'scelta' && this.rain, kind: this.kind, track: this.track, seed: this.seed, level: this.level, bots: this.bots, pits: this.pits, countdown: this.phase === 'semaforo' ? Math.ceil(this.countdown) : 0,
       cups: this.cups,
       cup: this.cup && {
         races: this.cup.races.length, done: this.cup.done,
