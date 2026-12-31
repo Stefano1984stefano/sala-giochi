@@ -4,11 +4,13 @@ import { stepCar, collide, slipstream } from './physics.js';
 import { setTrack } from './track.js';
 import { DT } from './game.js';
 
-const MAX_AHEAD = 0.4;
+const MAX_AHEAD = 0.5;
+const MAX_LATE = 0.3;
+const FADE = 6; // quanto in fretta si assorbono le correzioni
 
 export class Predictor {
   constructor() { this.lead = 0; this.reset(); }
-  reset() { this.cars = []; this.history = []; this.n = 0; this.seat = -1; this.running = false; this.rest = 0; this.ahead = null; }
+  reset() { this.cars = []; this.history = []; this.n = 0; this.seat = -1; this.running = false; this.rest = 0; this.ahead = null; this.offset = null; this.clock = 0; }
 
   /** Comando nuovo del giocatore: restituisce il numero da mandare all'arbitro. */
   input(input, time) {
@@ -34,9 +36,20 @@ export class Predictor {
     const mine = view.cars[seat];
     const sent = mine && this.history.find((h) => h.n === mine.ack);
     // La rete non è regolare: l'anticipo si cambia poco per volta, altrimenti le auto saltellano.
-    const measured = sent ? Math.max(0, Math.min(MAX_AHEAD, time - sent.t - mine.age)) : null;
+    let measured = sent ? Math.max(0, Math.min(MAX_AHEAD, time - sent.t - mine.age)) : null;
+    // Alcune fotografie arrivano in ritardo rispetto alle altre: l'orologio della gara dice di
+    // quanto, e quelle si portano avanti di più, così le auto non tornano indietro.
+    let late = 0;
+    if (this.running) {
+      const d = time - view.clock;
+      if (this.offset === null || view.clock < this.clock || d < this.offset) this.offset = d;
+      else this.offset += 0.001; // la rete può anche diventare stabilmente più lenta
+      this.clock = view.clock;
+      late = Math.min(MAX_LATE, d - this.offset);
+    }
+    if (measured !== null) measured = Math.max(0, measured - late);
     if (measured !== null) this.ahead = this.ahead === null ? measured : this.ahead + (measured - this.ahead) * 0.08;
-    const ahead = this.ahead ?? 0;
+    const ahead = Math.min(MAX_AHEAD, (this.ahead ?? 0) + late);
     if (this.running && ahead > 0) {
       const steps = Math.floor(ahead / DT);
       this.rest = ahead - steps * DT;
@@ -61,7 +74,7 @@ export class Predictor {
   }
 
   advance(dt, mine) {
-    const fade = Math.exp(-dt * 10);
+    const fade = Math.exp(-dt * FADE);
     for (const c of this.cars) { c.ox *= fade; c.oy *= fade; c.oa *= fade; }
     if (!this.running) return;
     this.rest = Math.min(0.1, this.rest + dt);

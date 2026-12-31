@@ -3,6 +3,7 @@ import { Game, DT } from '../src/game.js';
 import { makeCar, stepCar, slipstream, drive, TURBO } from '../src/physics.js';
 import { setTrack } from '../src/track.js';
 import { saveGhost, loadGhost, ghostAt } from '../src/profilo.js';
+import { packView, unpackView } from '../src/comune/protocol.js';
 
 const people = (n) => Array.from({ length: n }, (_, i) => ({ name: 'p' + i, color: i }));
 const run = (g, secs) => {
@@ -95,4 +96,12 @@ it('il fantasma si salva per pilota e si muove fra un punto e l\'altro', () => {
   expect(ghostAt(g, 1.05)).toEqual({ x: 105, y: 5, a: 0 });
   expect(ghostAt(g, 60)).toBe(null);
   expect(ghostAt(loadGhost('Bruno', 'spa', 1, s), 1)).toBe(null);
+});
+
+it('la fotografia compatta si riapre uguale e pesa un terzo in meno', () => {
+  const g = new Game(people(5)); g.action(0, { type: 'go' }); run(g, 6);
+  const v = JSON.parse(JSON.stringify(g.view()));
+  const small = JSON.stringify(packView(v));
+  expect(unpackView(JSON.parse(small))).toEqual(v);
+  expect(small.length).toBeLessThan(JSON.stringify(v).length * 0.65);
 });

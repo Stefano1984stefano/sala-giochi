@@ -140,7 +140,10 @@ function channel(key, post, onEnd, gap) {
     on: (name, f) => (listeners[name] ??= []).push(f),
     send(message) {
       if (!ch.open) return;
-      queue.push(JSON.stringify(message));
+      // Della partita in attesa di partire conta solo l'ultima fotografia.
+      const text = JSON.stringify(message), old = message.type === 'view' ? queue.findIndex((q) => q.startsWith('{"type":"view"')) : -1;
+      if (old >= 0) queue.splice(old, 1);
+      queue.push(text);
       if (timer) return;
       const wait = last + gap - Date.now();
       if (wait <= 0) flush(); else timer = setTimeout(flush, wait);
