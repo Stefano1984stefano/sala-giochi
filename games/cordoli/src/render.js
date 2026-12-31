@@ -29,7 +29,7 @@ function runs(test) {
 }
 const distToTrack = (x, y) => { let d = Infinity; for (let i = 0; i < N; i += 3) d = Math.min(d, Math.hypot(TRACK[i].x - x, TRACK[i].y - y)); return d; };
 
-const arts = new Map();
+const arts = new WeakMap();
 let art = null;
 function build() {
   const random = rnd(20261228);
@@ -65,8 +65,8 @@ function build() {
   const paddock = (x, y, r) => (INFO.stands ?? []).some(([sx, sy2, w]) => x > sx - r && x < sx + w + r && y > sy2 - r - 20 && y < sy2 + 108 + r)
     || (x > mirror(1300, 1900) - r && x < mirror(1300, 1900) + 1900 + r && Math.abs(y - sy) < 390 + r);
   const trees = [];
-  const forest = INFO.scene === 'bosco', dunes = INFO.scene === 'dune';
-  const greens = forest ? ['#1f6b42', '#2a7a4a', '#185a38', '#3b8a4f'] : dunes ? ['#7f9a4a', '#93a955', '#6d8a42', '#a5b064'] : earth ? ['#7d8f3c', '#94a04a', '#6c7f34', '#a98b4f'] : ['#2f8f4e', '#3da45a', '#277a45', '#56b35c'];
+  const forest = INFO.scene === 'bosco', dunes = INFO.scene === 'dune', snow = INFO.scene === 'neve';
+  const greens = snow ? ['#2f6b57', '#28604e', '#3a7a64', '#215244'] : forest ? ['#1f6b42', '#2a7a4a', '#185a38', '#3b8a4f'] : dunes ? ['#7f9a4a', '#93a955', '#6d8a42', '#a5b064'] : earth ? ['#7d8f3c', '#94a04a', '#6c7f34', '#a98b4f'] : ['#2f8f4e', '#3da45a', '#277a45', '#56b35c'];
   for (let k = 0; k < (forest ? 3000 : 900) && trees.length < (INFO.city ? 0 : forest ? 620 : 190); k++) {
     const x = random() * (WORLD.w + 600) - 300, y = random() * (WORLD.h + 600) - 300, r = (earth || dunes ? 13 : 22) + random() * 26;
     const pit = x > mirror(1300, 1900) && x < mirror(1300, 1900) + 1900 && Math.abs(y - sy) > 120 && Math.abs(y - sy) < 390;
@@ -93,7 +93,7 @@ function build() {
   // I palazzi di Monaco: tetti uno accanto all'altro, fino al guard-rail.
   const blocks = [];
   if (INFO.city) {
-    const roofs = ['#f2d7a6', '#e8a98c', '#f6efe0', '#d9775a', '#f0c9c9', '#c9d8e8', '#e9c46a'];
+    const roofs = INFO.neon ? ['#2b3157', '#23284a', '#343a66', '#2a2446', '#1f2d4d'] : ['#f2d7a6', '#e8a98c', '#f6efe0', '#d9775a', '#f0c9c9', '#c9d8e8', '#e9c46a'];
     const taken = [...stands.map(([x, y, w]) => [x - 20, y - 45, w + 40, 170]), ...boxes.map(([x, y]) => [x - 10, y - 10, 180, 115])];
     for (let gy = -500; gy < WORLD.h + 500; gy += 165) {
       for (let gx = -500; gx < WORLD.w + 300; gx += 165) {
@@ -101,7 +101,7 @@ function build() {
         const pts = [0, 0.5, 1].flatMap((u) => [0, 0.5, 1].map((v) => [x + u * (w + 18), y + v * (h + 22)]));
         if (pts.some(([px, py]) => distToTrack(px, py) < WALL + 24 || wet(px, py, 30))) continue;
         if (taken.some(([tx, ty, tw, th]) => x < tx + tw && x + w > tx && y < ty + th && y + h > ty)) continue;
-        blocks.push({ x, y, w, h, c: roofs[Math.floor(random() * roofs.length)], garden: random() < 0.12 });
+        blocks.push({ x, y, w, h, c: roofs[Math.floor(random() * roofs.length)], garden: random() < 0.12, lit: random() * 1000 | 0 });
       }
     }
   }
@@ -118,14 +118,16 @@ function build() {
   return {
     earth, sands, sloped, rails, blocks, kerbs, gravel, dirt, banks, ruts, lines, tyres: tyres.filter((t) => !wet(t.x, t.y, 0)), trees, crowd, stands, boxes, bridge,
     tunnel: TRACK.some((p) => p.tunnel) ? loop(0, TRACK.findIndex((p) => p.tunnel), TRACK.findLastIndex((p) => p.tunnel)) : null,
+    ice: runs((i) => at(i).ice).filter(() => INFO.ice).map(([a, b]) => loop(0, a, b)),
+    street: INFO.neon ? TRACK.map((p, i) => [p, i]).filter(([, i]) => i % 14 === 0).map(([p, i]) => { const s = i % 28 ? 1 : -1, o = (s < 0 && inPit(i) ? PIT.far + 30 : WALL + 22) * s; return { x: p.x + p.nx * o, y: p.y + p.ny * o }; }) : [],
     lamps: TRACK.filter((p, i) => p.tunnel && i % 5 === 0),
     road: loop(),
     pit: loop(-(PIT.near + PIT.far) / 2, PIT.from, PIT.to), pitLine: loop(-PIT.near, PIT.from, PIT.to),
   };
 }
 const load = () => {
-  if (!arts.has(ID)) arts.set(ID, build());
-  art = arts.get(ID);
+  if (!arts.has(TRACK)) arts.set(TRACK, build());
+  art = arts.get(TRACK);
 };
 
 /** Il disegnino di una pista, per scegliere. */
@@ -135,11 +137,16 @@ export function trackThumb(canvas, id) {
   const g = canvas.getContext('2d');
   const s = Math.min(canvas.width / (WORLD.w + 200), canvas.height / (WORLD.h + 200));
   g.clearRect(0, 0, canvas.width, canvas.height);
+  if (id === 'sorpresa') {
+    g.fillStyle = '#ffd23f'; g.font = `900 ${canvas.height * 0.72}px system-ui,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('?', canvas.width / 2, canvas.height / 2);
+    return setTrack(before);
+  }
   g.save(); g.scale(s, s); g.translate(100, 100);
   g.lineJoin = 'round'; g.lineCap = 'round'; g.lineWidth = 170;
   for (let i = 0; i < N; i += 2) {
     const a = at(i), b = at(i + 2);
-    g.strokeStyle = a.dirt ? '#d99a55' : '#e8eaf5';
+    g.strokeStyle = a.ice ? '#6fd0ff' : a.dirt ? '#d99a55' : '#e8eaf5';
     g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
   }
   if (INFO.bridge) {
@@ -178,6 +185,8 @@ export class Renderer {
       sand: tile('#e5c98d', ['#dbbd7e', '#eed59f'], 5),
       asphalt: tile('#565a68', ['#5a5e6c', '#525664'], 7),
       earth: tile('#c99a5e', ['#c08f54', '#d4a86c'], 11),
+      snow: tile('#e8eff7', ['#f3f8fd', '#dbe5f0'], 17),
+      drift: tile('#cfdeec', ['#dce8f3', '#c2d4e6'], 19),
       mud: tile('#96673c', ['#a17246', '#8a5c34'], 13),
     };
     this.track = null;
@@ -187,8 +196,8 @@ export class Renderer {
   }
   /** Prepara la pista scelta. */
   use() {
-    if (this.track === ID) return;
-    this.track = ID; load(); this.tiles.clear(); this.base = null; this.clear();
+    if (this.track === TRACK) return;
+    this.track = TRACK; load(); this.tiles.clear(); this.base = null; this.clear();
   }
   clear() { this.marks = []; this.puffs = []; this.confetti = []; this.last = []; }
   party(x, y) {
@@ -207,7 +216,7 @@ export class Renderer {
       const x = c.x + c.ox, y = c.y + c.oy, a = c.a + c.oa;
       const speed = Math.hypot(c.vx, c.vy);
       const T2 = T.trailer && trailerAt({ ...c, x, y });
-      const skid = (c.surf === 'asfalto' || c.surf === 'terra') && (c.slip > 0.12 || (c.input.b && speed > 200));
+      const skid = (c.surf === 'asfalto' || c.surf === 'ghiaccio' || c.surf === 'terra') && (c.slip > 0.12 || (c.input.b && speed > 200));
       const rear = [-1, 1].map((s) => [x - Math.cos(a) * T.len * 0.3 - Math.sin(a) * s * (T.wid / 2 - 3), y - Math.sin(a) * T.len * 0.3 + Math.cos(a) * s * (T.wid / 2 - 3)]);
       const prev = this.last[k];
       if (skid && prev && Math.hypot(prev[0][0] - rear[0][0], prev[0][1] - rear[0][1]) < 60) {
@@ -222,7 +231,7 @@ export class Renderer {
       if (c.wet && speed > 200 && Math.random() < dt * speed * 0.07) this.puffs.push({ x: rear[0][0] * 0.5 + rear[1][0] * 0.5 + (Math.random() - 0.5) * 22, y: rear[0][1] * 0.5 + rear[1][1] * 0.5 + (Math.random() - 0.5) * 22, t: 0.5, c: '205,222,240' });
       else if ((dust || c.slip > 0.45) && Math.random() < dt * 34) {
         const p = rear[Math.random() < 0.5 ? 0 : 1];
-        this.puffs.push({ x: p[0], y: p[1], t: 0.6, c: dust ? (c.surf === 'erba' && !art.earth ? '150,130,80' : '226,194,130') : '235,238,245' });
+        this.puffs.push({ x: p[0], y: p[1], t: 0.6, c: dust ? (INFO.scene === 'neve' ? '255,255,255' : c.surf === 'erba' && !art.earth ? '150,130,80' : '226,194,130') : '235,238,245' });
       }
     });
     if (this.marks.length > 1400) this.marks.splice(0, this.marks.length - 1400);
@@ -253,14 +262,15 @@ export class Renderer {
   /** Tutto quello che non si muove, in un riquadro del mondo. */
   scenery(g, x0, y0, size) {
     const seen = (x, y, m = 80) => x > x0 - m && x < x0 + size + m && y > y0 - m && y < y0 + size + m;
-    const grass = g.createPattern(this.textures.grass, 'repeat');
-    const sand = g.createPattern(this.textures.sand, 'repeat');
+    const snow = INFO.scene === 'neve';
+    const grass = g.createPattern(snow ? this.textures.snow : this.textures.grass, 'repeat');
+    const sand = g.createPattern(snow ? this.textures.drift : this.textures.sand, 'repeat');
     const asphalt = g.createPattern(this.textures.asphalt, 'repeat');
     const mud = g.createPattern(this.textures.mud, 'repeat');
     // Prato a fasce, come appena tagliato (o terra battuta).
     g.fillStyle = art.earth ? g.createPattern(this.textures.earth, 'repeat') : grass; g.fillRect(x0, y0, size, size);
     g.fillStyle = 'rgba(255,255,255,.055)';
-    if (INFO.city) { g.fillStyle = '#bdb6a8'; g.fillRect(x0, y0, size, size); }
+    if (INFO.city) { g.fillStyle = INFO.neon ? '#3a3f58' : '#bdb6a8'; g.fillRect(x0, y0, size, size); }
     g.fillStyle = 'rgba(255,255,255,.055)';
     if (!art.earth && !INFO.city) for (let x = Math.floor(x0 / 240) * 240; x < x0 + size; x += 240) g.fillRect(x, y0, 120, size);
 
@@ -286,6 +296,10 @@ export class Renderer {
     g.strokeStyle = 'rgba(20,22,30,.12)'; g.lineWidth = 70; g.stroke(art.road); // gomma sulla traiettoria
     // Sopraelevate: più chiare all'esterno (in alto), più scure all'interno.
     for (const bands of art.sloped) bands.forEach((p, k) => { g.strokeStyle = ['rgba(255,255,255,.2)', 'rgba(255,255,255,.09)', 'rgba(0,0,0,.08)', 'rgba(0,0,0,.2)'][k]; g.lineWidth = WIDTH * 0.24; g.stroke(p); });
+    for (const p of art.ice) {
+      g.strokeStyle = 'rgba(150,214,250,.85)'; g.lineWidth = WIDTH - 14; g.stroke(p);
+      g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 7; g.setLineDash([60, 46, 22, 70]); g.stroke(p); g.setLineDash([]);
+    }
     for (const p of art.dirt) { g.strokeStyle = mud; g.lineWidth = WIDTH + 2; g.stroke(p); }
     for (const p of art.banks) { g.strokeStyle = '#6f4a28'; g.lineWidth = 9; g.stroke(p); g.setLineDash([14, 20]); g.strokeStyle = '#e0b87c'; g.lineWidth = 5; g.stroke(p); g.setLineDash([]); }
     for (const p of art.ruts) { g.strokeStyle = 'rgba(70,42,18,.22)'; g.lineWidth = 13; g.stroke(p); }
@@ -309,7 +323,7 @@ export class Renderer {
       if (!seen(t.x, t.y, 110)) continue;
       g.fillStyle = 'rgba(10,30,15,.25)'; g.beginPath(); g.arc(t.x + 12, t.y + 16, t.r, 0, 7); g.fill();
       g.fillStyle = t.c; g.beginPath(); g.arc(t.x, t.y, t.r, 0, 7); g.fill();
-      g.fillStyle = 'rgba(255,255,255,.14)'; g.beginPath(); g.arc(t.x - t.r * 0.25, t.y - t.r * 0.28, t.r * 0.55, 0, 7); g.fill();
+      g.fillStyle = snow ? 'rgba(248,252,255,.88)' : 'rgba(255,255,255,.14)'; g.beginPath(); g.arc(t.x - t.r * 0.25, t.y - t.r * 0.28, t.r * 0.55, 0, 7); g.fill();
     }
   }
 
@@ -376,8 +390,9 @@ export class Renderer {
     vehicles(1);
     if (art.tunnel) this.drawTunnel(g, seen);
     this.gantry(g, lights);
-    if (night || INFO.night) this.dark(cars, seen, pace, cam);
+    if (night || INFO.night) { this.dark(cars, seen, pace, cam); if (INFO.neon) this.neon(g, seen); }
     if (rain) { g.save(); this.drops(time); g.restore(); }
+    else if (INFO.scene === 'neve') { g.save(); this.flakes(time); g.restore(); }
     for (const p of this.confetti) { g.fillStyle = p.c; g.fillRect(p.x, p.y, 8, 8); }
     // Nomi sopra le auto (dritti anche se la visuale gira).
     cars.forEach((c, k) => {
@@ -418,7 +433,7 @@ export class Renderer {
       const c = v.createRadialGradient(x, y, 0, x, y, r); c.addColorStop(0, `rgba(0,0,0,${power})`); c.addColorStop(1, 'rgba(0,0,0,0)');
       v.fillStyle = c; v.beginPath(); v.arc(x, y, r, 0, 7); v.fill();
     };
-    for (const p of art.lamps ?? []) if (seen(p.x, p.y, 260)) glow(p.x, p.y, 230, 0.75);
+    for (const p of [...art.lamps, ...art.street]) if (seen(p.x, p.y, 260)) glow(p.x, p.y, 230, 0.75);
     const s = at(0);
     if (seen(s.x, s.y, 300)) glow(s.x, s.y, 300, 0.7);
     if (pace) { const p = at(pace.p); glow(p.x, p.y, 190, 0.7); }
@@ -435,6 +450,31 @@ export class Renderer {
       v.restore();
     }
     g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(veil, 0, 0, width, height); g.restore();
+  }
+
+  /** Le luci della città: strisce al neon lungo la strada e lampioni. */
+  neon(g, seen) {
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    art.rails.forEach((p, k) => {
+      const c = ['64,224,255', '255,64,200', '255,64,200'][k];
+      g.strokeStyle = `rgba(${c},.22)`; g.lineWidth = 26; g.stroke(p);
+      g.strokeStyle = `rgba(${c},.95)`; g.lineWidth = 5; g.stroke(p);
+    });
+    for (const p of art.street) {
+      if (!seen(p.x, p.y)) continue;
+      g.fillStyle = 'rgba(255,226,150,.28)'; g.beginPath(); g.arc(p.x, p.y, 26, 0, 7); g.fill();
+      g.fillStyle = '#fff0c2'; g.beginPath(); g.arc(p.x, p.y, 8, 0, 7); g.fill();
+    }
+  }
+
+  /** Fiocchi di neve, sullo schermo. */
+  flakes(time) {
+    const g = this.g, { width, height } = this.canvas, s = Math.max(width, height) / 900;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = 'rgba(255,255,255,.85)'; g.strokeStyle = 'rgba(90,120,160,.25)'; g.lineWidth = s;
+    for (let k = 0; k < 70; k++) {
+      const v = 0.1 + (k % 5) * 0.03, y = ((k * 0.377 + time * v) % 1.05) * height, x = ((((k * 0.6180339) % 1) + Math.sin(time * 0.8 + k) * 0.02 + 1) % 1) * width;
+      g.beginPath(); g.arc(x, y, (1.6 + (k % 4) * 0.8) * s, 0, 7); g.fill(); g.stroke();
+    }
   }
 
   /** Righe d'aria ai lati di chi è in scia. */
@@ -519,13 +559,16 @@ export class Renderer {
   }
 
   /** Un palazzo visto dall'alto: ombra, facciata con finestre e tetto. */
-  block(g, { x, y, w, h, c, garden }) {
+  block(g, { x, y, w, h, c, garden, lit }) {
     g.fillStyle = 'rgba(20,20,35,.28)'; g.fillRect(x + 20, y + 26, w, h);
     g.fillStyle = '#8d8477'; g.fillRect(x, y + h, w, 20); // facciata
     g.fillStyle = '#2f3d5c'; for (let k = 8; k < w - 12; k += 18) g.fillRect(x + k, y + h + 5, 9, 10);
     g.fillStyle = c; g.fillRect(x, y, w, h);
     g.strokeStyle = 'rgba(60,45,35,.4)'; g.lineWidth = 3; g.strokeRect(x + 6, y + 6, w - 12, h - 12);
-    if (garden) { g.fillStyle = '#4ea35a'; g.fillRect(x + 16, y + 16, w - 32, h - 32); g.fillStyle = '#48b6e8'; g.fillRect(x + w / 2 - 18, y + h / 2 - 12, 36, 24); }
+    if (INFO.neon) { // grattacieli: finestre accese e un bordo al neon
+      for (let k = 0, r = lit; g.fillStyle = ['#ffd98a', '#8fe3ff', '#ffb0e4'][lit % 3], k < 24; k++) { r = (r * 73 + 41) % 1009; if (r % 3) g.fillRect(x + 14 + (k % 6) * ((w - 34) / 5), y + 14 + (k / 6 | 0) * ((h - 34) / 3), 8, 8); }
+      if (lit % 4 === 0) { g.strokeStyle = lit % 8 ? '#ff40c8' : '#40e0ff'; g.lineWidth = 5; g.strokeRect(x + 4, y + 4, w - 8, h - 8); }
+    } else if (garden) { g.fillStyle = '#4ea35a'; g.fillRect(x + 16, y + 16, w - 32, h - 32); g.fillStyle = '#48b6e8'; g.fillRect(x + w / 2 - 18, y + h / 2 - 12, 36, 24); }
     else { g.fillStyle = 'rgba(70,60,60,.35)'; g.fillRect(x + w * 0.2, y + h * 0.22, 22, 16); g.fillRect(x + w * 0.58, y + h * 0.6, 16, 16); }
   }
 
@@ -577,7 +620,7 @@ export class Renderer {
       if (INFO.flag) for (let c = 20; c < w - 40; c += 150) flag(g, INFO.flag, x + c, y - 34, 60);
     }
     for (const b of art.blocks) if (seen(b.x + b.w / 2, b.y + b.h / 2, 130)) this.block(g, b);
-    if (INFO.city && seen(330, 560, 300)) this.casino(g, 330, 560);
+    if (INFO.flag === 'mc' && seen(330, 560, 300)) this.casino(g, 330, 560);
     // Box nel lato interno del rettilineo, con bandierine.
     for (const [x, y, k] of art.boxes) {
       if (!seen(x, y, 160)) continue;

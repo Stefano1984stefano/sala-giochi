@@ -1,9 +1,9 @@
-# Cordoli Roventi (1.9.0)
+# Cordoli Roventi (1.10.0)
 
 Gare viste dall'alto, da 1 a 5 giocatori, ognuno sul suo telefono o PC. Percorso: `/cordoli/`.
 
-- 10 piste: Autodromo (asfalto, curve larghe), Sterrato (tutta terra, tornanti stretti), Il Ponte (metà asfalto e metà terra, curve strette, con un cavalcavia dove si passa sopra e sotto).
-- Monaco (bandiera): stretta, tra mare, palazzi e tunnel, senza vie di fuga, guard-rail a filo strada. Suzuka (bandiera): veloce, con la forma a otto e il ponte sull'incrocio. Zandvoort (bandiera): stretta tra le dune, con Hugenholtz e Luyendyk sopraelevate (più presa). Spa (bandiera): la più lunga, nel bosco, con La Source, Raidillon e Kemmel. Monza (bandiera): rettilinei lunghissimi, chicane, Lesmo, Ascari e Parabolica. Interlagos (bandiera): si gira verso sinistra, S di Senna e tornanti. Ovale: solo curve a sinistra, sopraelevate. Sono versioni semplificate, non in scala.
+- 13 piste: Autodromo (asfalto, curve larghe), Sterrato (tutta terra, tornanti stretti), Il Ponte (metà asfalto e metà terra, curve strette, con un cavalcavia dove si passa sopra e sotto).
+- Monaco (bandiera): stretta, tra mare, palazzi e tunnel, senza vie di fuga, guard-rail a filo strada. Suzuka (bandiera): veloce, con la forma a otto e il ponte sull'incrocio. Zandvoort (bandiera): stretta tra le dune, con Hugenholtz e Luyendyk sopraelevate (più presa). Spa (bandiera): la più lunga, nel bosco, con La Source, Raidillon e Kemmel. Monza (bandiera): rettilinei lunghissimi, chicane, Lesmo, Ascari e Parabolica. Interlagos (bandiera): si gira verso sinistra, S di Senna e tornanti. Ovale: solo curve a sinistra, sopraelevate. Passo Gelato: montagna innevata, tornanti e lastre di ghiaccio. Città di notte: strade strette, neon e lampioni, sempre al buio. A sorpresa: una pista inventata a ogni gara, uguale per tutti (niente record né fantasma). Sono versioni semplificate, non in scala.
 - 8 mezzi, ogni gara di uno solo: F1 (la più veloce), F2, turismo, stock car, rally, turismo con roulotte, trattore, bilico (trattore e semirimorchio).
 - Sulla terra c'è meno presa: le auto derapano. La rally è quella che va meglio; F1 e F2 pattinano.
 - Roulotte e semirimorchio seguono il gancio: in curva tagliano all'interno. Troppo sterzo a tutta velocità su asfalto: ci si ribalta; troppo veloci sulla terra: testacoda. Dopo qualche secondo si riparte dritti.
