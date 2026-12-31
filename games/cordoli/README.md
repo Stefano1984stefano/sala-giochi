@@ -4,8 +4,8 @@ Gare viste dall'alto, da 1 a 5 giocatori, ognuno sul suo telefono o PC. Percorso
 
 - 7 piste: Autodromo (asfalto, curve larghe), Sterrato (tutta terra, tornanti stretti), Il Ponte (metà asfalto e metà terra, curve strette, con un cavalcavia dove si passa sopra e sotto).
 - Monaco (bandiera): stretta, tra mare, palazzi e tunnel, senza vie di fuga, guard-rail a filo strada. Suzuka (bandiera): veloce, con la forma a otto e il ponte sull'incrocio. Zandvoort (bandiera): stretta tra le dune, con Hugenholtz e Luyendyk sopraelevate (più presa). Spa (bandiera): la più lunga, nel bosco, con La Source, Raidillon e Kemmel. Sono versioni semplificate, non in scala.
-- 7 mezzi, ogni gara di uno solo: monoposto, turismo, stock car, rally, turismo con roulotte, trattore, bilico (trattore e semirimorchio).
-- Sulla terra c'è meno presa: le auto derapano. La rally è quella che va meglio; la monoposto pattina.
+- 8 mezzi, ogni gara di uno solo: F1 (la più veloce), F2, turismo, stock car, rally, turismo con roulotte, trattore, bilico (trattore e semirimorchio).
+- Sulla terra c'è meno presa: le auto derapano. La rally è quella che va meglio; F1 e F2 pattinano.
 - Roulotte e semirimorchio seguono il gancio: in curva tagliano all'interno. Troppo sterzo a tutta velocità su asfalto: ci si ribalta; troppo veloci sulla terra: testacoda. Dopo qualche secondo si riparte dritti.
 - Chi crea la gara sceglie pista, mezzo, giri (3, 5, 10), soste ai box sì/no, quante auto del computer e bravura.
 - In pista fino a 5 mezzi. Chi crea la gara sceglie quante auto del computer aggiungere (da nessuna fino a riempire i 5 posti), da solo o con gli amici. Se entra un amico, prende il posto di un’auto del computer.

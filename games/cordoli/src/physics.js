@@ -5,7 +5,7 @@ import { TRACK, N, STEP, WALL, WIDTH, PIT, along, inPit, nearest, offset, surfac
 // Ogni gara è di un solo mezzo. `dirt` = quanta presa resta sulla terra.
 const TURISMO = { vmax: 540, acc: 270, brake: 600, grip: 920, turn: 2.95, heavy: 800, mass: 1, len: 50, wid: 27, dirt: 0.6 };
 export const CARS = [
-  { id: 'monoposto', name: 'Monoposto', note: 'La più veloce su asfalto. Sulla terra pattina.', vmax: 780, acc: 450, brake: 950, grip: 1550, turn: 3.6, heavy: 1400, mass: 0.82, len: 52, wid: 28, dirt: 0.45, stars: [3, 3, 3], pitch: 1.55 },
+  { id: 'f2', name: 'F2', open: true, note: 'Velocissima, ma più facile da tenere della F1. Sulla terra pattina.', vmax: 780, acc: 450, brake: 950, grip: 1550, turn: 3.6, heavy: 1400, mass: 0.82, len: 52, wid: 28, dirt: 0.45, stars: [3, 3, 3], pitch: 1.55 },
   { ...TURISMO, id: 'turismo', name: 'Turismo', note: 'La più docile: facile da guidare.', stars: [1, 2, 2], pitch: 1.05 },
   { id: 'stock', name: 'Stock car', note: 'Forte sul dritto, frena lunga e derapa.', vmax: 660, acc: 260, brake: 450, grip: 660, turn: 2.6, heavy: 900, mass: 1.4, len: 56, wid: 29, dirt: 0.62, stars: [2, 1, 1], pitch: 0.75 },
   { id: 'rally', name: 'Rally', note: 'Fatta per lo sterrato: scatta e tiene sulla terra.', vmax: 590, acc: 390, brake: 750, grip: 1000, turn: 3.3, heavy: 900, mass: 1, len: 46, wid: 28, dirt: 0.95, stars: [2, 2, 3], pitch: 1.25 },
@@ -14,7 +14,11 @@ export const CARS = [
   { id: 'trattore', name: 'Trattore', note: 'La motrice del camion, senza rimorchio.', vmax: 520, acc: 240, brake: 520, grip: 850, turn: 2.4, heavy: 800, mass: 2.2, len: 52, wid: 33, dirt: 0.65, stars: [1, 1, 2], pitch: 0.55 },
   { id: 'bilico', name: 'Bilico', note: 'Il camion completo: in curva allarga, o il rimorchio taglia!', vmax: 460, acc: 165, brake: 390, grip: 800, turn: 1.75, heavy: 1500, mass: 2.4, len: 52, wid: 33, dirt: 0.65, stars: [1, 1, 1], pitch: 0.45,
     trailer: { kind: 'semi', len: 108, wid: 34, axle: 86, hitch: 9, grip: 400, sway: 1.8, mass: 1.6 } },
+  // In fondo all'elenco, così i record salvati (per numero di mezzo) restano validi; nel menu è la prima.
+  { id: 'f1', name: 'F1', open: true, note: 'La più veloce di tutte: scatto, freni e curve da brivido. Sulla terra pattina.', vmax: 930, acc: 600, brake: 1250, grip: 2050, turn: 3.8, heavy: 1700, mass: 0.82, len: 56, wid: 29, dirt: 0.28, stars: [4, 4, 4], pitch: 1.8 },
 ];
+/** L'ordine nel menu: prima la F1. */
+export const MENU = [CARS.length - 1, ...CARS.keys()].slice(0, CARS.length);
 
 export const SURFACES = {
   asfalto: { grip: 1, top: 1, drag: 0.03, hold: 9 },

@@ -1,7 +1,7 @@
 import { startApp, $ } from './comune/app.js';
 import { sfx, unlockAudio, toggleMute, setTune, engine } from './comune/audio.js';
 import { Game, LAPS, MAX_CARS } from './game.js';
-import { CARS, LEVELS } from './physics.js';
+import { CARS, LEVELS, MENU } from './physics.js';
 import { N, at, TRACKS, setTrack } from './track.js';
 import { Predictor, ahead } from './predict.js';
 import { Renderer, trackThumb } from './render.js';
@@ -77,11 +77,11 @@ function panel(html) {
 }
 const opt = (a, label, on, extra = '') => `<button type="button" data-a='${JSON.stringify(a)}' class="${on ? 'on' : ''}" ${extra}>${label}</button>`;
 
-const stars = (n) => '★'.repeat(n) + '☆'.repeat(3 - n);
+const stars = (n) => '★'.repeat(n) + '☆'.repeat(4 - n);
 function choiceHtml() {
   const boss = app.isHost(), me = view.players[seat];
   if (!me) return '';
-  const cars = CARS.map((c, i) => opt({ type: 'class', kind: i }, `<canvas width="180" height="84" data-kind="${i}" data-color="${me.color}"></canvas><b>${c.name}</b>`, view.kind === i, boss ? '' : 'disabled')).join('');
+  const cars = MENU.map((i) => opt({ type: 'class', kind: i }, `<canvas width="180" height="84" data-kind="${i}" data-color="${me.color}"></canvas><b>${CARS[i].name}</b>`, view.kind === i, boss ? '' : 'disabled')).join('');
   const tracks = Object.entries(TRACKS).map(([id, t]) => opt({ type: 'track', id }, `<canvas width="180" height="120" data-track="${id}"></canvas><b>${t.name}</b>`, view.track === id, boss ? '' : 'disabled')).join('');
   const car = CARS[view.kind];
   const about = `<p class="sub">${TRACKS[view.track].note}</p>`;

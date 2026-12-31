@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Game, DT, MAX_CARS } from '../src/game.js';
-import { CARS, makeCar, stepCar, collide } from '../src/physics.js';
+import { CARS, MENU, makeCar, stepCar, collide } from '../src/physics.js';
 import { TRACK, N, STEP, WALL, PIT, at, gridSlot, surfaceAt } from '../src/track.js';
 import { Predictor } from '../src/predict.js';
 
@@ -156,12 +156,19 @@ describe('le categorie sono diverse', () => {
     run(g, 200, () => !!g.cars[0].done);
     return g.cars[0].best;
   };
-  it('la monoposto è nettamente la più veloce sul giro', () => {
+  it('la F1 è la più veloce di tutte, davanti alla F2', () => {
+    const f1 = CARS.findIndex((c) => c.id === 'f1');
+    expect(CARS[0].id).toBe('f2');
+    expect(lap(f1, 1)).toBeLessThan(lap(0, 1) * 0.92);
+    expect(MENU[0]).toBe(f1);
+    expect([...MENU].sort()).toEqual([...CARS.keys()]);
+  });
+  it('la F2 è nettamente più veloce di turismo e stock car', () => {
     const [mono, turismo, stock] = [0, 1, 2].map((k) => lap(k, 1));
     expect(mono).toBeLessThan(turismo - 3);
     expect(mono).toBeLessThan(stock - 3);
   });
-  it('la monoposto tiene la curva molto più della stock car', () => {
+  it('la F2 tiene la curva molto più della stock car', () => {
     const turned = (kind) => { // quanto ha girato la traiettoria in mezzo secondo, a pari velocità
       const c = straight(kind, 450);
       const before = Math.atan2(c.vy, c.vx);

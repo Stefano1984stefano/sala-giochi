@@ -70,7 +70,7 @@ describe('lo sterrato', () => {
   it('sulla terra le auto scivolano più che sull’asfalto', () => {
     expect(yard(1, 450, 1, 'terra', 0.6).slide).toBeGreaterThan(yard(1, 450, 1, 'asfalto', 0.6).slide + 0.05);
   });
-  it('la rally sulla terra è più veloce della monoposto e della turismo', () => {
+  it('la rally sulla terra è più veloce di F1, F2 e della turismo', () => {
     const best = (id) => {
       const g = new Game([{ name: 'a', color: 0 }]);
       Object.assign(g, { track: 'sterrato', kind: kind(id), laps: 3 });
@@ -79,7 +79,8 @@ describe('lo sterrato', () => {
       return Math.min(...g.cars.map((c) => c.best));
     };
     const rally = best('rally');
-    expect(rally).toBeLessThan(best('monoposto'));
+    expect(rally).toBeLessThan(best('f1'));
+    expect(rally).toBeLessThan(best('f2'));
     expect(rally).toBeLessThan(best('turismo'));
   });
 });
