@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { Game, DT, MAX_CARS } from '../src/game.js';
-import { CARS, MENU, makeCar, stepCar, collide } from '../src/physics.js';
+import { Game, DT, MAX_CARS, POINTS } from '../src/game.js';
+import { CARS, MENU, makeCar, stepCar, collide, drive } from '../src/physics.js';
 import { TRACK, N, STEP, WALL, PIT, at, gridSlot, surfaceAt } from '../src/track.js';
 import { Predictor } from '../src/predict.js';
 
@@ -134,7 +134,126 @@ describe('gara', () => {
   });
 });
 
+describe('campionato', () => {
+  // I giocatori restano collegati, ma i comandi li dà il pilota automatico.
+  const race = (g, secs = 150) => run(g, secs, () => {
+    g.players.forEach((_, i) => { if (g.cars[i]) g.cars[i].input = drive(g.cars[i], g.cars, 2, 1 / 60); });
+    return g.phase === 'fine';
+  });
+  const cup = (n = 1, races = 3) => {
+    const g = new Game(people(n));
+    g.action(0, { type: 'cup', n: races });
+    expect(g.laps).toBe(1);
+    g.action(0, { type: 'go' });
+    return g;
+  };
+  it('tre gare con piste e mezzi diversi, punti e distacchi sommati, poi la coppa', () => {
+    const g = cup(), seen = [], gaps = Array(5).fill(0), points = Array(5).fill(0);
+    for (let k = 0; k < 3; k++) {
+      race(g);
+      const v = JSON.parse(JSON.stringify(g.view()));
+      seen.push([v.track, v.kind]);
+      v.results.forEach((r, p) => { points[r.i] += POINTS[p]; gaps[r.i] += r.gap; });
+      expect(v.results[0].gap).toBe(0);
+      expect(v.results.every((r, p) => !p || r.gap >= v.results[p - 1].gap)).toBe(true);
+      expect(v.clock).toBeGreaterThan(12); // gara vera, non finita subito
+      expect(v.results[1].gap).toBeGreaterThan(0);
+      expect(v.cup.done).toBe(k + 1);
+      expect(!!v.cup.next).toBe(k < 2);
+      if (k === 2) {
+        for (const e of v.cup.table) { expect(e.points).toBe(points[e.seat]); expect(e.gap).toBeCloseTo(gaps[e.seat], 5); }
+        expect(v.cup.table.every((e, p) => !p || v.cup.table[p - 1].points >= e.points)).toBe(true);
+      } else g.action(0, { type: 'next' });
+    }
+    expect(new Set(seen.map((s) => s[0])).size).toBe(3);
+    expect(new Set(seen.map((s) => s[1])).size).toBe(3);
+    g.action(0, { type: 'next' }); // un campionato nuovo riparte da zero
+    expect([g.cup.done, g.cup.table.every((e) => e.points === 0)]).toEqual([0, true]);
+  }, 30000);
+  it('a pari punti vince chi ha meno secondi di distacco', () => {
+    const g = cup();
+    g.cup.table.forEach((e, i) => Object.assign(e, { points: i < 2 ? 17 : 5, gap: i ? 3.2 : 8 }));
+    expect(g.standings().slice(0, 2).map((e) => e.seat)).toEqual([1, 0]);
+  });
+  it('ricominciare una gara non dà punti due volte, e finita la gara non si può', () => {
+    const g = cup();
+    race(g, 8);
+    expect(g.phase).toBe('gara');
+    g.action(0, { type: 'restart' });
+    expect([g.phase, g.cup.done]).toEqual(['semaforo', 0]);
+    race(g);
+    g.action(0, { type: 'restart' });
+    expect([g.phase, g.cup.done]).toEqual(['fine', 1]);
+    expect(g.cup.table.reduce((s, e) => s + e.points, 0)).toBe(26);
+  });
+  it('chi entra a metà prende il posto di un’auto del computer; gli altri tengono i loro punti', () => {
+    const g = cup();
+    race(g);
+    const before = g.cup.table.map((e) => ({ ...e }));
+    g.addPlayer(1, { name: 'Nuovo', color: before[3].color });
+    g.action(0, { type: 'next' });
+    expect(g.cars.map((c) => c.name)).toEqual(['G0', 'Nuovo', ...before.slice(2).map((e) => e.name)]);
+    expect(new Set(g.cars.map((c) => c.color)).size).toBe(5);
+    expect(g.cup.table.map((e) => e.points)).toEqual(before.map((e) => e.points));
+  });
+  it('interrompendo si torna alla scelta di prima', () => {
+    const g = new Game(people(2));
+    g.action(0, { type: 'track', id: 'monaco' });
+    g.action(0, { type: 'cup', n: 5 });
+    g.action(1, { type: 'cup', n: 0 });
+    g.action(0, { type: 'cup', n: 4 });
+    expect(g.cups).toBe(5);
+    g.action(0, { type: 'go' });
+    g.action(0, { type: 'again' });
+    expect([g.phase, g.cup, g.track, g.kind]).toEqual(['scelta', null, 'monaco', 1]);
+  });
+});
+
+describe('ricominciare e cambiare gara', () => {
+  const racing = () => {
+    const g = new Game(people(3));
+    g.action(0, { type: 'laps', n: 1 });
+    g.action(0, { type: 'go' });
+    run(g, 6);
+    expect(g.phase).toBe('gara');
+    return g;
+  };
+  it('si ricomincia a gara in corso, con le stesse scelte e gli stessi giocatori', () => {
+    const g = racing(), race = g.view().race;
+    g.action(0, { type: 'restart' });
+    expect([g.phase, g.clock, g.laps, g.view().race]).toEqual(['semaforo', 0, 1, race + 1]);
+    expect(g.cars.map((c) => c.name).slice(0, 3)).toEqual(['G0', 'G1', 'G2']);
+    expect(g.cars.every((c) => c.lap === 0 && c.vx === 0)).toBe(true);
+    run(g, 5);
+    expect(g.phase).toBe('gara');
+  });
+  it('si torna alla scelta e si cambia pista, sempre con gli stessi giocatori', () => {
+    const g = racing();
+    g.action(0, { type: 'again' });
+    expect([g.phase, g.cars.length, g.players.length]).toEqual(['scelta', 0, 3]);
+    g.action(0, { type: 'track', id: 'spa' });
+    g.action(0, { type: 'go' });
+    expect([g.phase, g.view().track, g.cars.length]).toEqual(['semaforo', 'spa', 5]);
+  });
+  it('lo può fare solo chi ha creato la gara', () => {
+    const g = racing();
+    g.action(1, { type: 'restart' });
+    g.action(2, { type: 'again' });
+    expect([g.phase, g.race]).toEqual(['gara', 1]);
+  });
+});
+
 describe('classifica', () => {
+  it('si può correre anche un giro solo', () => {
+    const g = new Game(people(1));
+    g.action(0, { type: 'laps', n: 1 });
+    g.action(0, { type: 'pits', on: true });
+    g.action(0, { type: 'go' });
+    g.players[0].online = false;
+    run(g, 100, () => g.cars.every((c) => c.done));
+    expect(g.laps).toBe(1);
+    expect(g.cars.every((c) => c.done > 15 && c.lap === 1 && c.best === c.done)).toBe(true);
+  });
   it('la gara finisce quando arrivano i giocatori', () => {
     const g = new Game(people(1));
     g.action(0, { type: 'go' });

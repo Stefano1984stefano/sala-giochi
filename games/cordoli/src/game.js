@@ -6,10 +6,18 @@ import { CARS, LEVELS, makeCar, stepCar, collide, drive, totalLength } from './p
 export const MAX_CARS = MAX_PLAYERS; // auto in pista, tra giocatori e computer
 export const DT = 1 / 120;
 export const LIGHTS = 4; // secondi del semaforo
-export const LAPS = [3, 5, 10];
+export const LAPS = [1, 3, 5, 10];
+export const CUPS = [3, 5, 7]; // gare di un campionato
+export const POINTS = [10, 7, 5, 3, 1]; // dal primo al quinto
+const MAX_GAP = 60; // un ritiro non pesa all'infinito sulla somma dei distacchi
 const MARK = 4; // ogni quanti campioni di pista si prende il tempo, per i distacchi
 const BOT_NAMES = ['Turbo', 'Saetta', 'Fulmine', 'Razzo'];
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Number(v) || 0));
+function shuffle(list) {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
 
 export class Game {
   constructor(players) {
@@ -22,6 +30,9 @@ export class Game {
     this.bots = MAX_CARS - 1; // quante auto del computer si vorrebbero: entrano nei posti liberi
     this.pits = false; // gomme e benzina, con soste ai box
     this.over = false;
+    this.race = 0;
+    this.cups = 0; // quante gare ha il campionato (0 = gara singola)
+    this.cup = null; // il campionato in corso
     this.outbox = [];
     this.phase = 'scelta';
     this.cars = [];
@@ -57,14 +68,24 @@ export class Game {
     else if (a.type === 'pits' && this.phase === 'scelta') this.pits = !!a.on;
     else if (a.type === 'bots' && this.phase === 'scelta' && Number.isInteger(a.n) && a.n >= 0 && a.n < MAX_CARS) this.bots = a.n;
     else if (a.type === 'level' && this.phase === 'scelta' && LEVELS[a.n]) this.level = a.n;
-    else if (a.type === 'go' && this.phase === 'scelta') this.startRace();
-    else if (a.type === 'again' && this.phase === 'fine') { this.phase = 'scelta'; this.cars = []; this.results = null; }
+    else if (a.type === 'cup' && this.phase === 'scelta' && (a.n === 0 || CUPS.includes(a.n))) {
+      if (a.n && !this.cups) this.laps = 1; // gare brevi, ma i giri si possono cambiare
+      this.cups = a.n;
+    } else if (a.type === 'go' && this.phase === 'scelta') { if (this.cups) this.startCup(); else this.startRace(); }
+    else if (a.type === 'next' && this.phase === 'fine' && this.cup) {
+      if (this.cup.done < this.cup.races.length) this.startRace(); else { this.leaveCup(); this.startCup(); }
+    }
+    // Anche a gara in corso: chi è collegato resta nella stanza.
+    else if (a.type === 'restart' && this.phase !== 'scelta' && !(this.cup && this.phase === 'fine'))
+      this.startRace();
+    else if (a.type === 'again' && this.phase !== 'scelta') { this.leaveCup(); this.phase = 'scelta'; this.cars = []; this.results = null; }
   }
 
   grid() {
-    const n = Math.min(MAX_CARS, this.players.length + this.bots);
     const used = new Set(this.players.map((p) => p.color));
     const free = [0, 1, 2, 3, 4, 5].filter((c) => !used.has(c));
+    if (this.cup) return this.cupGrid(used, free);
+    const n = Math.min(MAX_CARS, this.players.length + this.bots);
     let bot = 0;
     // I robot partono davanti, i giocatori dietro: c'è subito qualcuno da superare.
     return Array.from({ length: n }, (_, i) => {
@@ -74,7 +95,38 @@ export class Game {
     });
   }
 
+  /** Nel campionato ogni posto resta di chi ce l'ha: chi entra dopo prende auto e punti di un'auto del computer. */
+  cupGrid(used, free) {
+    const table = this.cup.table;
+    this.players.forEach((p, i) => { table[i] = { points: 0, gap: 0, wins: 0, ...table[i], name: p.name, color: p.color }; });
+    const taken = new Set(used);
+    for (const e of table.slice(this.players.length)) {
+      if (taken.has(e.color)) e.color = free.find((c) => !taken.has(c));
+      taken.add(e.color);
+    }
+    return table.map((e, i) => ({ kind: this.kind, color: e.color, name: e.name, seat: i }));
+  }
+
+  /** Campionato: a ogni gara una pista e un mezzo a caso, senza ripetizioni. */
+  startCup() {
+    const kinds = shuffle(CARS.keys());
+    const races = shuffle(Object.keys(TRACKS)).slice(0, this.cups).map((track, i) => ({ track, kind: kinds[i] }));
+    const table = this.grid().map((e) => ({ name: e.name, color: e.color, points: 0, gap: 0, wins: 0 }));
+    this.cup = { races, done: 0, table, before: { track: this.track, kind: this.kind } };
+    this.startRace();
+  }
+  leaveCup() {
+    if (!this.cup) return;
+    Object.assign(this, this.cup.before);
+    this.cup = null;
+  }
+  /** Prima i punti; a pari punti, chi ha perso meno secondi dai vincitori. */
+  standings() {
+    return this.cup.table.map((e, seat) => ({ ...e, seat })).sort((a, b) => b.points - a.points || a.gap - b.gap || b.wins - a.wins);
+  }
+
   startRace() {
+    if (this.cup) Object.assign(this, this.cup.races[this.cup.done]);
     setTrack(this.track);
     const list = this.grid();
     const gap = Math.max(4, Math.ceil((totalLength(this.kind) + 24) / STEP)); // i mezzi lunghi stanno più distanti
@@ -82,8 +134,10 @@ export class Game {
     this.cars = list.map((e) => {
       const k = order.indexOf(e);
       const c = makeCar(e.kind, gridSlot(k, gap));
-      return Object.assign(c, { pits: this.pits, lastLap: false, color: e.color, name: e.name, input: { s: 0, g: 0, b: 0 }, ack: 0, age: 0, done: 0, lap: 0, lapStart: 0, mark: -Infinity, times: new Map(), last: 0, best: 0, bot: { base: [-28, 28, 0, 14, -14][e.seat], lane: 0, stuck: 0, back: 0 } });
+      return Object.assign(c, { pits: this.pits, lastLap: this.laps === 1, color: e.color, name: e.name, input: { s: 0, g: 0, b: 0 }, ack: 0, age: 0, done: 0, lap: 0, lapStart: 0, mark: -Infinity, times: new Map(), last: 0, best: 0, bot: { base: [-28, 28, 0, 14, -14][e.seat], lane: 0, stuck: 0, back: 0 } });
     });
+    this.race++; // gara nuova: tutti azzerano la loro previsione
+    this.rest = 0;
     this.phase = 'semaforo';
     this.countdown = LIGHTS;
     this.clock = 0;
@@ -160,14 +214,31 @@ export class Game {
 
   finish() {
     this.phase = 'fine';
-    this.results = this.ranking().map((i) => ({ i, name: this.cars[i].name, color: this.cars[i].color, time: this.cars[i].done, best: this.cars[i].best }));
+    // Chi non è ancora arrivato: il tempo si stima dalla strada fatta fin qui.
+    const goal = this.laps * N, time = (c) => c.done || Math.max(this.clock, (this.clock * goal) / Math.max(1, c.prog));
+    const order = this.ranking(), first = time(this.cars[order[0]]);
+    const gap = (i) => Math.round(Math.min(MAX_GAP, time(this.cars[i]) - first) * 10) / 10;
+    if (this.cup) {
+      order.forEach((i, k) => {
+        const e = this.cup.table[i];
+        e.points += POINTS[k]; e.gap = Math.round((e.gap + gap(i)) * 10) / 10; if (!k) e.wins++;
+      });
+      this.cup.done++;
+    }
+    this.results = order.map((i) => ({ i, gap: gap(i), name: this.cars[i].name, color: this.cars[i].color, time: this.cars[i].done, best: this.cars[i].best }));
   }
 
   view() {
     const r = (v, d = 10) => Math.round(v * d) / d;
     const order = this.ranking(), gaps = this.gaps(order);
     return {
-      phase: this.phase, laps: this.laps, kind: this.kind, track: this.track, level: this.level, bots: this.bots, pits: this.pits, countdown: this.phase === 'semaforo' ? Math.ceil(this.countdown) : 0,
+      phase: this.phase, race: this.race, laps: this.laps, kind: this.kind, track: this.track, level: this.level, bots: this.bots, pits: this.pits, countdown: this.phase === 'semaforo' ? Math.ceil(this.countdown) : 0,
+      cups: this.cups,
+      cup: this.cup && {
+        races: this.cup.races.length, done: this.cup.done,
+        next: this.phase === 'fine' ? this.cup.races[this.cup.done] ?? null : null,
+        table: this.phase === 'fine' ? this.standings() : null,
+      },
       clock: r(this.clock, 100), players: this.players, results: this.results,
       grid: this.phase === 'scelta' ? this.grid() : null,
       order,
