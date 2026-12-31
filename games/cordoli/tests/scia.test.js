@@ -53,6 +53,17 @@ describe('qualifica', () => {
 });
 
 describe('scia e turbo', () => {
+  it('si scelgono uno per uno', () => {
+    for (const [aero, nitro] of [[true, false], [false, true], [false, false], [true, true]]) {
+      const g = new Game(people(1));
+      g.action(0, { type: 'aero', on: aero }); g.action(0, { type: 'nitro', on: nitro }); g.action(0, { type: 'go' });
+      expect([g.view().aero, g.view().nitro]).toEqual([aero, nitro]);
+      expect([g.cars[0].aero, g.cars[0].charge]).toEqual([aero, nitro ? 1 : 0]);
+      for (let i = 0; i < 6 / DT && g.phase === 'semaforo'; i++) g.step(DT);
+      stepCar(g.cars[0], { s: 0, g: 1, b: 0, t: 1 }, DT);
+      expect(g.cars[0].turbo > 0).toBe(nitro);
+    }
+  });
   const car = (x) => Object.assign(makeCar(0, 0), { kind: 0, x, y: 0, a: 0, z: 0, vx: 400, vy: 0, aero: true });
   it('la scia c\'è solo vicino e allineati', () => {
     const go = (dx, dy, on = true) => { const c = car(0), o = Object.assign(car(dx), { y: dy }); c.aero = on; for (let i = 0; i < 240; i++) slipstream([c, o], DT); return c.draft; };

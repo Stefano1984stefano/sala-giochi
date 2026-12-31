@@ -104,7 +104,7 @@ export function stepCar(c, input, dt) {
     }
     return;
   }
-  if (input.t && c.charge && c.aero) { c.charge = 0; c.turbo = TURBO; }
+  if (input.t && c.charge) { c.charge = 0; c.turbo = TURBO; }
   c.turbo = Math.max(0, c.turbo - dt);
   const push = 1 - limp(c) + DRAFT * c.draft + (c.turbo > 0 ? 0.14 : 0); // scia e turbo: solo motore, non tenuta
   const want = clamp(input.s || 0, -1, 1);

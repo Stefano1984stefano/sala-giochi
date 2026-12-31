@@ -37,7 +37,8 @@ export class Game {
     this.qualify = false; // prima un giro contro il tempo, che decide la griglia
     this.quali = false; // si sta correndo la qualifica
     this.pole = null; // i posti in ordine di partenza, dopo la qualifica
-    this.aero = true; // scia e turbo
+    this.aero = true; // la scia
+    this.nitro = true; // il turbo, una volta a giro
     this.night = false; // gara di notte, con i fari
     this.damage = false; // troppi colpi e l'auto rallenta, finché non passa ai box
     this.safety = false; // safety car dopo gli incidenti grossi
@@ -97,6 +98,7 @@ export class Game {
     else if (['night', 'damage', 'safety'].includes(a.type) && this.phase === 'scelta') this[a.type] = !!a.on;
     else if (a.type === 'qualify' && this.phase === 'scelta') this.qualify = !!a.on;
     else if (a.type === 'aero' && this.phase === 'scelta') this.aero = !!a.on;
+    else if (a.type === 'nitro' && this.phase === 'scelta') this.nitro = !!a.on;
     else if (a.type === 'meteo' && this.phase === 'scelta' && [0, 1, 2].includes(a.n)) this.meteo = a.n;
     else if (a.type === 'go' && this.phase === 'scelta') { if (this.cups) this.startCup(); else this.startRace(); }
     else if (a.type === 'next' && this.phase === 'fine' && this.quali) this.startRace();
@@ -171,7 +173,7 @@ export class Game {
     this.cars = list.map((e) => {
       const k = this.quali ? 0 : order.indexOf(e); // in qualifica partono tutti dallo stesso punto, senza toccarsi
       const c = makeCar(e.kind, gridSlot(k, gap));
-      return Object.assign(c, { look: this.players[e.seat]?.look, team: e.team || 0, dmg: this.damage && !this.quali, pits: this.pits, lastLap: this.total === 1, wet: this.rain, solo: this.quali, aero: this.aero, charge: this.aero ? 1 : 0, color: e.color, name: e.name, input: { s: 0, g: 0, b: 0 }, ack: 0, age: 0, done: 0, lap: 0, lapStart: 0, mark: -Infinity, times: new Map(), last: 0, best: 0, bot: { base: [-28, 28, 0, 14, -14][e.seat], lane: 0, stuck: 0, back: 0 } });
+      return Object.assign(c, { look: this.players[e.seat]?.look, team: e.team || 0, dmg: this.damage && !this.quali, pits: this.pits, lastLap: this.total === 1, wet: this.rain, solo: this.quali, aero: this.aero, charge: this.nitro ? 1 : 0, color: e.color, name: e.name, input: { s: 0, g: 0, b: 0 }, ack: 0, age: 0, done: 0, lap: 0, lapStart: 0, mark: -Infinity, times: new Map(), last: 0, best: 0, bot: { base: [-28, 28, 0, 14, -14][e.seat], lane: 0, stuck: 0, back: 0 } });
     });
     this.race++; // gara nuova: tutti azzerano la loro previsione
     this.rest = 0;
@@ -278,7 +280,7 @@ export class Game {
     if (lap <= c.lap || c.done) return;
     c.lap = lap;
     c.lastLap = lap >= this.total - 1;
-    c.charge = this.aero ? 1 : 0; // un turbo nuovo a ogni giro
+    c.charge = this.nitro ? 1 : 0; // un turbo nuovo a ogni giro
     c.last = this.clock - c.lapStart;
     c.lapStart = this.clock;
     if (!c.best || c.last < c.best) c.best = c.last;
@@ -337,7 +339,7 @@ export class Game {
     const r = (v, d = 10) => Math.round(v * d) / d;
     const order = this.ranking(), gaps = this.gaps(order);
     return {
-      phase: this.phase, race: this.race, laps: this.phase === 'scelta' ? this.laps : this.total, elim: this.elim, knock: this.phase !== 'scelta' && this.knock, meteo: this.meteo, qualify: this.qualify, quali: this.phase !== 'scelta' && this.quali, aero: this.aero, night: this.night, damage: this.damage, safety: this.safety, teams: this.teams, mate: this.mate, sides: this.phase === 'fine' ? this.sides : null,
+      phase: this.phase, race: this.race, laps: this.phase === 'scelta' ? this.laps : this.total, elim: this.elim, knock: this.phase !== 'scelta' && this.knock, meteo: this.meteo, qualify: this.qualify, quali: this.phase !== 'scelta' && this.quali, aero: this.aero, nitro: this.nitro, night: this.night, damage: this.damage, safety: this.safety, teams: this.teams, mate: this.mate, sides: this.phase === 'fine' ? this.sides : null,
       pace: this.pace && { p: r(this.pace.p, 100), v: SAFETY.speed / STEP }, rain: this.phase !== 'scelta' && this.rain, kind: this.kind, track: this.track, seed: this.seed, level: this.level, bots: this.bots, pits: this.pits, countdown: this.phase === 'semaforo' ? Math.ceil(this.countdown) : 0,
       cups: this.cups,
       cup: this.cup && {
