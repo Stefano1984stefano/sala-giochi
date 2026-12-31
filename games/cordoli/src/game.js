@@ -1,6 +1,7 @@
 // La gara. La fa girare chi crea la stanza (l'arbitro).
 import { N, STEP, TRACKS, setTrack, gridSlot, surprise, newSurprise } from './track.js';
 import { MAX_PLAYERS } from './comune/protocol.js';
+import { cleanLook } from './garage.js';
 import { CARS, LEVELS, makeCar, stepCar, collide, slipstream, drive, totalLength } from './physics.js';
 
 export const MAX_CARS = MAX_PLAYERS; // auto in pista, tra giocatori e computer
@@ -78,7 +79,8 @@ export class Game {
       c.input = { s: clamp(a.s, -1, 1), g: a.g ? 1 : 0, b: a.b ? 1 : 0, t: a.t ? 1 : 0 };
       c.ack = Math.max(0, Math.floor(Number(a.n) || 0));
       c.age = 0;
-    } else if (seat !== 0) return;
+    } else if (a.type === 'look') { p.look = cleanLook(a.look); if (this.cars[seat]) this.cars[seat].look = p.look; }
+    else if (seat !== 0) return;
     else if (a.type === 'class' && this.phase === 'scelta' && Number.isInteger(a.kind) && CARS[a.kind]) this.kind = a.kind;
     else if (a.type === 'track' && this.phase === 'scelta' && Object.hasOwn(TRACKS, a.id)) { this.track = a.id; setTrack(a.id); }
     else if (a.type === 'laps' && this.phase === 'scelta' && LAPS.includes(a.n)) this.laps = a.n;
@@ -169,7 +171,7 @@ export class Game {
     this.cars = list.map((e) => {
       const k = this.quali ? 0 : order.indexOf(e); // in qualifica partono tutti dallo stesso punto, senza toccarsi
       const c = makeCar(e.kind, gridSlot(k, gap));
-      return Object.assign(c, { team: e.team || 0, dmg: this.damage && !this.quali, pits: this.pits, lastLap: this.total === 1, wet: this.rain, solo: this.quali, aero: this.aero, charge: this.aero ? 1 : 0, color: e.color, name: e.name, input: { s: 0, g: 0, b: 0 }, ack: 0, age: 0, done: 0, lap: 0, lapStart: 0, mark: -Infinity, times: new Map(), last: 0, best: 0, bot: { base: [-28, 28, 0, 14, -14][e.seat], lane: 0, stuck: 0, back: 0 } });
+      return Object.assign(c, { look: this.players[e.seat]?.look, team: e.team || 0, dmg: this.damage && !this.quali, pits: this.pits, lastLap: this.total === 1, wet: this.rain, solo: this.quali, aero: this.aero, charge: this.aero ? 1 : 0, color: e.color, name: e.name, input: { s: 0, g: 0, b: 0 }, ack: 0, age: 0, done: 0, lap: 0, lapStart: 0, mark: -Infinity, times: new Map(), last: 0, best: 0, bot: { base: [-28, 28, 0, 14, -14][e.seat], lane: 0, stuck: 0, back: 0 } });
     });
     this.race++; // gara nuova: tutti azzerano la loro previsione
     this.rest = 0;
@@ -349,7 +351,7 @@ export class Game {
       cars: this.cars.map((c, i) => ({
         kind: c.kind, color: c.color, name: c.name, gap: gaps[i] && (gaps[i].laps ? gaps[i] : { s: r(gaps[i].s, 10) }), auto: !this.human(i),
         x: r(c.x), y: r(c.y), a: r(c.a, 1000), vx: r(c.vx), vy: r(c.vy), w: r(c.w, 100), st: r(c.st, 100), i: c.i, prog: c.prog, surf: c.surf, z: c.z, ta: r(c.ta, 1000), tw: r(c.tw, 100), stress: r(c.stress, 100), crash: r(c.crash, 100), rolled: c.rolled, boost: c.boost,
-        team: c.team, dmg: c.dmg, hurt: r(c.hurt, 100), cap: Math.round(c.cap), wet: c.wet, out: c.out, solo: c.solo, aero: c.aero, draft: r(c.draft, 100), turbo: r(c.turbo, 100), charge: c.charge, pits: c.pits, fuel: r(c.fuel, 1000), wear: r(c.wear, 1000), service: r(c.service, 100), served: c.served, lane: c.lane,
+        look: c.look, team: c.team, dmg: c.dmg, hurt: r(c.hurt, 100), cap: Math.round(c.cap), wet: c.wet, out: c.out, solo: c.solo, aero: c.aero, draft: r(c.draft, 100), turbo: r(c.turbo, 100), charge: c.charge, pits: c.pits, fuel: r(c.fuel, 1000), wear: r(c.wear, 1000), service: r(c.service, 100), served: c.served, lane: c.lane,
         input: [r(c.input.s, 100), c.input.g, c.input.b, c.input.t ? 1 : 0], ack: c.ack, age: r(c.age, 1000),
         done: r(c.done, 100), lap: c.lap, lapStart: r(c.lapStart, 100), last: r(c.last, 100), best: r(c.best, 100),
       })),

@@ -6,7 +6,8 @@ import { N, at, TRACKS, setTrack, surprise } from './track.js';
 import { Predictor, ahead } from './predict.js';
 import { Renderer, trackThumb } from './render.js';
 import { preview, PAINT } from './art.js';
-import { loadProfile, saveLap, saveRace, saveGhost, loadGhost, ghostAt } from './profilo.js';
+import { loadProfile, saveLap, saveRace, saveProfile, saveGhost, loadGhost, ghostAt } from './profilo.js';
+import { GARAGE, PARTS, priceOf, dress } from './garage.js';
 import { cleanName } from './comune/protocol.js';
 
 setTune('corsa');
@@ -23,6 +24,7 @@ let spin = pref.get('vista', 'fissa') === 'gira';
 let shadow = pref.get('fantasma', 'si') === 'si', more = false; // il fantasma, e le opzioni in più nella scelta
 let tape = [], lastTape = [], tapeLap = -1, ghost = null, ghostId = '', viewAt = 0;
 let hostGame = null, quality = 1.5, slow = 0;
+let gain = 0, lookSent = 0; // monete dell'ultima gara
 let raceMenu = false; // il menu di chi ha creato la gara, a gara in corso
 let view = null, seat = -1, running = false, cam = null, lastBump = 0, lastSkid = 0;
 const now = () => performance.now() / 1000;
@@ -78,7 +80,7 @@ function panel(html) {
   el.hidden = !html;
   if (el.dataset.html === html) return;
   el.dataset.html = html; el.innerHTML = html;
-  for (const c of el.querySelectorAll('canvas[data-kind]')) preview(c, +c.dataset.kind, +c.dataset.color);
+  for (const c of el.querySelectorAll('canvas[data-kind]')) preview(c, +c.dataset.kind, +c.dataset.color, JSON.parse(c.dataset.look || '[0,0,0]'));
   for (const c of el.querySelectorAll('canvas[data-track]')) trackThumb(c, c.dataset.track);
 }
 const opt = (a, label, on, extra = '') => `<button type="button" data-a='${JSON.stringify(a)}' class="${on ? 'on' : ''}" ${extra}>${label}</button>`;
@@ -89,7 +91,7 @@ const stars = (n) => '★'.repeat(n) + '☆'.repeat(4 - n);
 function choiceHtml() {
   const boss = app.isHost(), me = view.players[seat];
   if (!me) return '';
-  const cars = MENU.map((i) => opt({ type: 'class', kind: i }, `<canvas width="180" height="84" data-kind="${i}" data-color="${me.color}"></canvas><b>${CARS[i].name}</b>`, view.kind === i, boss ? '' : 'disabled')).join('');
+  const cars = MENU.map((i) => opt({ type: 'class', kind: i }, `<canvas width="180" height="84" data-kind="${i}" data-color="${me.color}" data-look="${JSON.stringify(me.look ?? [0, 0, 0])}"></canvas><b>${CARS[i].name}</b>`, view.kind === i, boss ? '' : 'disabled')).join('');
   const tracks = Object.entries(TRACKS).map(([id, t]) => opt({ type: 'track', id }, `<canvas width="180" height="120" data-track="${id}"></canvas><b>${t.name}</b>`, view.track === id, boss ? '' : 'disabled')).join('');
   const car = CARS[view.kind];
   const about = `<p class="sub">${TRACKS[view.track].note}</p>`;
@@ -122,6 +124,7 @@ function choiceHtml() {
     ${cup ? `<p class="sub">${cup} gare: a ogni gara pista e auto a caso, uguali per tutti. Punti: ${POINTS.join(', ')}. A pari punti vince chi ha meno secondi di distacco.</p>`
     : `<div class="cars tracks">${tracks}</div>${about}
     <div class="cars">${cars}</div>${stats}`}
+    <button type="button" class="other more" data-a='{"local":"garage"}'>🔧 Il tuo garage · 🪙 ${loadProfile(me.name).monete}</button>
     ${boss ? '' : local}
     ${host}<ul>${grid}</ul>
     ${boss ? '<button type="button" class="go" data-a=\'{"type":"go"}\'>🏁 Via!</button>' : '<p class="sub">Aspetta il via di chi ha creato la gara…</p>'}</div>`;
@@ -173,6 +176,7 @@ $('screen').addEventListener('click', (e) => {
   const a = JSON.parse(b.dataset.a);
   raceMenu = false;
   if (a.local === 'chiudi') refresh();
+  else if (a.local === 'garage') openGarage();
   else if (a.local === 'altro') { more = !more; refresh(); }
   else if (a.local === 'fantasma') { shadow = a.v === 'si'; pref.set('fantasma', a.v); refresh(); }
   else if (a.local) { autoGas = a.v === 'auto'; pref.set('gas', a.v); refresh(); } else act(a);
@@ -191,7 +195,8 @@ function refresh() {
   const racing = phase === 'semaforo' || phase === 'gara';
   $('gara').hidden = !(racing && app.isHost());
   if (!racing) raceMenu = false;
-  panel(phase === 'scelta' ? choiceHtml() : phase === 'fine' && view.results ? resultsHtml() : raceMenu ? raceMenuHtml() : '');
+  const won = gain && !view.quali ? `<p class="sub coins">Hai vinto <b>🪙 ${gain}</b> da spendere nel garage</p>` : '';
+  panel(phase === 'scelta' ? choiceHtml() : phase === 'fine' && view.results ? resultsHtml().replace('</ul>', `</ul>${won}`) : raceMenu ? raceMenuHtml() : '');
 }
 
 // ---- disegno ----
@@ -288,7 +293,7 @@ function ghostNow(cars, t) {
   const id = `${view.race}-${c.lap}-${name}-${view.track}-${view.kind}`;
   if (ghostId !== id) { ghostId = id; ghost = loadGhost(name, view.track, view.kind); }
   const at = ghostAt(ghost, clock);
-  return at && { ...at, kind: view.kind, color: view.cars[seat].color };
+  return at && { ...at, kind: view.kind, color: view.cars[seat].color, look: view.cars[seat].look };
 }
 
 let before = now();
@@ -357,6 +362,47 @@ function boardHtml() {
 }
 $('bacheca').onclick = () => { $('trofei').innerHTML = boardHtml(); $('trofei').showModal(); };
 $('trofei').addEventListener('click', (e) => { if (e.target === $('trofei') || e.target.closest('.go')) $('trofei').close(); });
+// ---- il garage ----
+let trying = [0, 0, 0]; // quello che si sta provando addosso all'auto
+const myName = () => view?.players[seat]?.name ?? cleanName($('name').value);
+const myColor = () => view?.players[seat]?.color ?? Math.max(0, [...$('colors').children].findIndex((b) => b.getAttribute('aria-checked') === 'true'));
+function garageHtml() {
+  const p = loadProfile(myName()), cost = priceOf(p, trying), same = JSON.stringify(trying) === JSON.stringify(p.garage.look);
+  const titles = { vernici: 'Vernice', adesivi: 'Adesivo', caschi: 'Casco' };
+  const sections = PARTS.map((part, k) => `<h3>${titles[part]}</h3><div class="shop">${GARAGE[part].map((it, n) => {
+    const mine = !n || p.garage.miei.includes(`${part}-${n}`);
+    const icon = it.mark ? `<i>${it.mark}</i>` : it.main ? `<i class="dot" style="background:linear-gradient(90deg,${it.side ?? it.main} 0 33%,${it.main} 33% 45%,${it.band} 45% 66%,${it.main} 66%)"></i>` : it.hex ? `<i class="dot" style="background:${it.rainbow ? 'linear-gradient(90deg,#ff4d5e,#ffe14a,#3ed37a,#27b7ff,#a970ff)' : it.metal ? `linear-gradient(135deg,${it.hex},#fff 45%,${it.hex})` : it.hex}"></i>` : '<i>–</i>';
+    return `<button type="button" data-part="${k}" data-n="${n}" class="${trying[k] === n ? 'on' : ''}">${icon}${it.name}<small>${mine ? 'tuo' : `🪙 ${it.price}`}</small></button>`;
+  }).join('')}</div>`).join('');
+  const buy = same ? '' : cost > p.monete ? `<p class="sub">Ti mancano 🪙 ${cost - p.monete}: corri ancora!</p>` : `<button type="button" class="buy">${cost ? `Compra e monta · 🪙 ${cost}` : 'Monta'}</button>`;
+  return `<h2>Garage di ${esc(myName())}</h2><p class="coins">🪙 <b>${p.monete}</b></p>
+    <div class="row show">${[7, view?.kind === 7 || view?.kind === undefined ? 1 : view.kind].map((kind) => `<canvas width="360" height="168" data-kind="${kind}"></canvas>`).join('')}</div>
+    <div class="deal">${buy}</div>${sections}
+    <p class="sub">Le monete si vincono correndo: 5 a gara, più un premio per il posto in classifica, per le gare da 3 giri in su e per le coppe. In classifica e sulla mappa resta il colore scelto all'inizio.</p>
+    <button type="button" class="go">Chiudi</button>`;
+}
+function paintGarage() {
+  $('trofei').innerHTML = garageHtml();
+  for (const c of $('trofei').querySelectorAll('canvas')) preview(c, +c.dataset.kind, myColor(), trying);
+}
+function openGarage() { trying = [...loadProfile(myName()).garage.look]; paintGarage(); $('trofei').showModal(); $('trofei').scrollTop = 0; }
+$('garage').onclick = openGarage;
+$('trofei').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-part]');
+  if (b) { trying[+b.dataset.part] = +b.dataset.n; sfx.tap(); paintGarage(); }
+  else if (e.target.closest('.buy')) {
+    const p = loadProfile(myName());
+    if (dress(p, trying)) { saveProfile(myName(), p); sfx.lap(); wearLook(true); paintGarage(); if (view) refresh(); }
+  }
+});
+/** Dice a chi arbitra come è fatta la mia auto (anche quando si rientra). */
+function wearLook(force = false) {
+  const me = view?.players[seat];
+  if (!me || (!force && now() - lookSent < 2)) return;
+  const look = loadProfile(me.name).garage.look;
+  if (JSON.stringify(look) === JSON.stringify(me.look ?? [0, 0, 0])) return;
+  lookSent = now(); act({ type: 'look', look });
+}
 navigator.storage?.persist?.().catch(() => {}); // si chiede al telefono di non cancellare coppe e record
 
 const vistaLabel = () => { $('vista').textContent = spin ? 'Visuale: gira' : 'Visuale: fissa'; };
@@ -373,12 +419,12 @@ const app = startApp({
   onStop() { reset(); hostGame = null; },
   onView(v) {
     const was = view?.race, ended = v.phase === 'fine' && view?.phase === 'gara' && v.cup && !v.cup.next;
-    if (view?.phase === 'gara' && v.phase === 'fine') saveRace(v, seat);
+    if (view?.phase === 'gara' && v.phase === 'fine') gain = saveRace(v, seat)?.guadagno ?? 0;
     surprise(v.seed);
     view = v; viewAt = now();
     if (v.phase === 'semaforo' && was !== v.race) { keys.clear(); touch.clear(); paintPad(); renderer.clear(); predictor.reset(); cam = null; sent = ''; }
     if (v.cars.length && !app.isHost()) predictor.snapshot(v, seat, now()); else if (!v.cars.length) predictor.reset();
-    refresh(); hud();
+    refresh(); hud(); wearLook();
     if (ended) { sfx.finish(); const c = v.cars[v.cup.table[0].seat]; if (c) renderer.party(c.x, c.y); }
   },
   onMessage(m) {

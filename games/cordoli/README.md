@@ -1,4 +1,4 @@
-# Cordoli Roventi (1.10.0)
+# Cordoli Roventi (1.11.0)
 
 Gare viste dall'alto, da 1 a 5 giocatori, ognuno sul suo telefono o PC. Percorso: `/cordoli/`.
 
@@ -21,6 +21,7 @@ Gare viste dall'alto, da 1 a 5 giocatori, ognuno sul suo telefono o PC. Percorso
 - Safety car (a scelta): dopo un incidente grosso tutti in fila finché il gruppo è compatto. Non esce in qualifica, in eliminazione e a fine gara.
 - Meteo: sole, pioggia (meno presa, frenate più lunghe) o a caso a ogni gara.
 - Il nome scritto resta salvato. La bacheca raccoglie coppe, vittorie, podi, record e sfide con gli amici: è salvata sul telefono, una per ogni nome.
+- Garage: correndo si vincono monete (5 a gara più i premi) per vernici, adesivi e caschi, visibili a tutti. È salvato sul telefono, sotto il nome del pilota. Non cambia la velocità.
 - In gara si vede il distacco dall’auto davanti (▲) e da quella dietro (▼); in classifica il distacco dal primo.
 - A «Difficile» le auto del computer hanno un assetto da corsa (circa 12% in più) e stringono le curve.
 - Soste ai box: gomme che si consumano e benzina che cala. La corsia è a sinistra sul rettilineo di partenza.

@@ -1,5 +1,6 @@
 // Le auto, disegnate dal codice: viste dall'alto, con il muso verso destra.
 import { CARS, trailerAt, totalLength } from './physics.js';
+import { GARAGE } from './garage.js';
 
 export const PAINT = ['#ff4d5e', '#27b7ff', '#ffd23f', '#3ed37a', '#a970ff', '#ff9a3c'];
 const INK = '#171a2b';
@@ -43,12 +44,49 @@ export function wheels(g, kind, steer) {
   }
 }
 
-export function body(g, kind, color, num) {
-  const T = CARS[kind], L = T.len, W = T.wid, paint = paintOf(g, color, W);
+/** La vernice del garage: metallizzata, arcobaleno o normale. */
+function coat(g, color, L, W, skin) {
+  if (skin?.rainbow) {
+    const r = g.createLinearGradient(-L / 2, 0, L / 2, 0);
+    ['#ff4d5e', '#ff9a3c', '#ffe14a', '#3ed37a', '#27b7ff', '#a970ff'].forEach((c, k) => r.addColorStop(k / 5, c));
+    return r;
+  }
+  if (!skin?.metal) return paintOf(g, color, W);
+  const m = g.createLinearGradient(-L / 2, -W / 2, L / 2, W / 2);
+  [[0, -0.35], [0.3, 0.1], [0.42, 0.75], [0.54, 0.1], [0.8, 0.35], [1, -0.35]].forEach(([at, f]) => m.addColorStop(at, shade(color, f)));
+  return m;
+}
+/** Il casco del pilota, visto dall'alto; `style` è quello scelto in garage. */
+function helmet(g, x, y, r, main, band, style) {
+  g.save(); g.translate(x, y); g.beginPath(); g.arc(0, 0, r, 0, 7); g.fillStyle = style?.main ?? main; g.fill();
+  if (style || band) { g.clip(); g.fillStyle = style?.band ?? band; g.fillRect(-r * 0.3, -r, r * 0.55, r * 2); if (style?.side) { g.fillStyle = style.side; g.fillRect(-r, -r, r * 0.55, r * 2); } }
+  g.restore();
+}
+/** Adesivo e casco: il casco si vede anche dal parabrezza delle auto chiuse. */
+function extras(g, T, look) {
+  const mark = GARAGE.adesivi[look[1]]?.mark, style = GARAGE.caschi[look[2]], truck = T.id === 'trattore' || T.id === 'bilico';
+  if (look[2] && !T.open) helmet(g, truck ? T.len / 2 - 5 : T.id === 'rally' ? 9 : 10, truck ? -8 : -5, 3.2, '#fff', '', style);
+  if (!mark) return;
+  const spots = T.open ? [[14, 0, 10]] : truck ? [[7, -10, 8], [7, 10, 8]] : [[T.len * 0.37, 0, 12]];
+  for (const [x, y, size] of spots) sticker(g, mark, x, y, size);
+}
+function sticker(g, mark, x, y, size) {
+  g.save(); g.translate(x, y); g.rotate(Math.PI / 2);
+  g.font = `${size}px system-ui,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(mark, 0, 0.5);
+  g.restore();
+}
+
+export function body(g, kind, color, num, look = [0, 0, 0]) {
+  const T = CARS[kind], style = look[2] ? GARAGE.caschi[look[2]] : null;
+  shell(g, T, color, num, look, style);
+  extras(g, T, look);
+}
+function shell(g, T, color, num, look, style) {
+  const L = T.len, W = T.wid, paint = coat(g, color, L, W, look[0] ? GARAGE.vernici[look[0]] : null);
   g.lineJoin = 'round';
   if (T.id === 'rally') { rally(g, T, color, paint, num); return; }
   if (T.id === 'trattore' || T.id === 'bilico') { truck(g, T, color, paint, num); return; }
-  if (T.id === 'f1') { formula1(g, T, color, paint, num); return; }
+  if (T.id === 'f1') { formula1(g, T, color, paint, num, style); return; }
   if (T.open) {
     box(g, L / 2 - 7, -W / 2 + 2, 7, W - 4, 2, shade(color, -0.35)); // alettone davanti
     box(g, -L / 2, -W / 2 + 4, 8, W - 8, 2, INK); // alettone dietro
@@ -56,8 +94,7 @@ export function body(g, kind, color, num) {
     poly(g, [[L / 2 - 2, -2.5], [L / 2 - 2, 2.5], [6, 5], [-2, 10], [-15, 10], [-20, 5], [-20, -5], [-15, -10], [-2, -10], [6, -5]], paint);
     g.fillStyle = shade(color, -0.45); g.fillRect(-12, -8.5, 8, 3); g.fillRect(-12, 5.5, 8, 3);
     box(g, -7, -4.5, 13, 9, 4.5, INK, null);
-    g.beginPath(); g.arc(-2, 0, 3.8, 0, 7); g.fillStyle = '#fff'; g.fill(); // casco
-    g.fillStyle = color; g.fillRect(-3, -3.6, 2, 7.2);
+    helmet(g, -2, 0, 3.8, '#fff', color, style);
     number(g, -14, num); g.fillStyle = 'rgba(255,255,255,.8)'; g.fillRect(8, -0.8, L / 2 - 12, 1.6);
   } else if (T.id === 'turismo') {
     box(g, -L / 2, -W / 2 + 1.5, L, W - 3, [8, 11, 11, 8], paint);
@@ -80,7 +117,7 @@ export function body(g, kind, color, num) {
 }
 
 /** La F1: più lunga e affilata, alettoni larghi, halo e pinna sul cofano. */
-function formula1(g, T, color, paint, num) {
+function formula1(g, T, color, paint, num, style) {
   const L = T.len, W = T.wid;
   poly(g, [[L / 2, -4], [L / 2, 4], [L / 2 - 6, W / 2], [L / 2 - 10, W / 2], [L / 2 - 6, 0], [L / 2 - 10, -W / 2], [L / 2 - 6, -W / 2]], INK); // alettone davanti a freccia
   g.fillStyle = color; for (const s of [-1, 1]) g.fillRect(L / 2 - 9, s * (W / 2 - 2.5) - 2, 5, 4);
@@ -90,7 +127,7 @@ function formula1(g, T, color, paint, num) {
   g.fillStyle = INK; for (const s of [-1, 1]) g.fillRect(1, s * 7.5 - 2, 3, 4); // prese d'aria
   g.fillStyle = '#fff'; for (const s of [-1, 1]) g.fillRect(-11, s * 9 - 1, 11, 2);
   box(g, -5, -4.5, 14, 9, 4.5, INK, null);
-  g.beginPath(); g.arc(0, 0, 3.7, 0, 7); g.fillStyle = '#ffd23f'; g.fill(); // casco
+  helmet(g, 0, 0, 3.7, '#ffd23f', '', style);
   g.strokeStyle = '#c9cde0'; g.lineWidth = 1.8; // halo
   g.beginPath(); g.arc(1, 0, 5, -2, 2); g.moveTo(6, 0); g.lineTo(11, 0); g.stroke();
   number(g, -12, num);
@@ -168,7 +205,7 @@ function upside(g, R) {
 
 /** Il mezzo intero (con ombra) nel punto e nella direzione dati. */
 export function drawCar(g, c, num, { braking = false, steer = c.st ?? 0, time = 0 } = {}) {
-  const T = CARS[c.kind], R = T.trailer, color = PAINT[c.color];
+  const T = CARS[c.kind], R = T.trailer, look = c.look ?? [0, 0, 0], color = GARAGE.vernici[look[0]]?.hex ?? PAINT[c.color];
   const shadow = (x, y, a, from, len, wid) => {
     g.save(); g.translate(x + 5, y + 7); g.rotate(a);
     g.fillStyle = 'rgba(10,12,25,.32)'; g.beginPath(); g.roundRect(from, -wid / 2, len, wid, 8); g.fill();
@@ -183,7 +220,7 @@ export function drawCar(g, c, num, { braking = false, steer = c.st ?? 0, time = 
     g.fillStyle = fill; g.beginPath(); g.moveTo(-T.len / 2, -5); g.lineTo(-T.len / 2 - len, 0); g.lineTo(-T.len / 2, 5); g.fill();
   }
   wheels(g, c.kind, steer);
-  body(g, c.kind, color, num);
+  body(g, c.kind, color, num, look);
   if (braking) {
     g.fillStyle = 'rgba(255,43,59,.35)'; g.fillRect(-T.len / 2 - 6, -T.wid / 2 + 2, 9, 9); g.fillRect(-T.len / 2 - 6, T.wid / 2 - 11, 9, 9);
     g.fillStyle = '#ff2b3b';
@@ -192,7 +229,7 @@ export function drawCar(g, c, num, { braking = false, steer = c.st ?? 0, time = 
   g.restore();
   if (R) {
     g.save(); g.translate(t.hx, t.hy); g.rotate(c.ta);
-    if (flipped) upside(g, R); else trailerBody(g, R, color);
+    if (flipped) upside(g, R); else { trailerBody(g, R, color); if (look[1]) sticker(g, GARAGE.adesivi[look[1]].mark, -R.len * 0.62, 0, R.wid * 0.55); }
     g.restore();
   }
   if (c.crash > 0) { // stelline: che botta!
@@ -202,13 +239,13 @@ export function drawCar(g, c, num, { braking = false, steer = c.st ?? 0, time = 
 }
 
 /** Anteprima per il menu di scelta. */
-export function preview(canvas, kind, color) {
+export function preview(canvas, kind, color, look) {
   const g = canvas.getContext('2d');
   g.clearRect(0, 0, canvas.width, canvas.height);
   const long = totalLength(kind) + 18, view = Math.max(70, long);
   g.save(); g.scale(canvas.width / view, canvas.width / view);
   const T = CARS[kind];
-  drawCar(g, { x: (view + long) / 2 - T.len / 2 - 10, y: (view * canvas.height) / canvas.width / 2 - 3, a: 0, ta: 0, crash: 0, kind, color, st: 0 }, 1);
+  drawCar(g, { x: (view + long) / 2 - T.len / 2 - 10, y: (view * canvas.height) / canvas.width / 2 - 3, a: 0, ta: 0, crash: 0, kind, color, look, st: 0 }, 1);
   g.restore();
 }
 
