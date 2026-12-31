@@ -33,6 +33,10 @@ function number(g, x, n) {
 export function wheels(g, kind, steer) {
   const T = CARS[kind], open = T.open;
   if (T.id === 'trattore' || T.id === 'bilico') { truckWheels(g, T, steer); return; }
+  if (T.id === 'kart') { // ruote grosse e scoperte
+    for (const s of [-1, 1]) { tyre(g, 10, s * 11.5, 9, 6, steer * 0.45); tyre(g, -10, s * 11, 11, 9); }
+    return;
+  }
   const dx = T.len * (open ? 0.27 : 0.3), dy = T.wid / 2 - (open ? 2 : 3);
   for (const [x, turn, big] of [[dx, steer * 0.45, open ? 0 : 0], [-dx, 0, open ? 2 : 0]]) {
     for (const y of [-dy, dy]) {
@@ -87,6 +91,7 @@ function shell(g, T, color, num, look, style) {
   if (T.id === 'rally') { rally(g, T, color, paint, num); return; }
   if (T.id === 'trattore' || T.id === 'bilico') { truck(g, T, color, paint, num); return; }
   if (T.id === 'f1') { formula1(g, T, color, paint, num, style); return; }
+  if (T.id === 'kart') { kart(g, T, color, paint, num, style); return; }
   if (T.open) {
     box(g, L / 2 - 7, -W / 2 + 2, 7, W - 4, 2, shade(color, -0.35)); // alettone davanti
     box(g, -L / 2, -W / 2 + 4, 8, W - 8, 2, INK); // alettone dietro
@@ -114,6 +119,20 @@ function shell(g, T, color, num, look, style) {
     number(g, -2.5, num);
   }
   if (!T.open) { g.fillStyle = '#fff6b0'; g.fillRect(L / 2 - 3, -W / 2 + 4, 2.5, 4); g.fillRect(L / 2 - 3, W / 2 - 8, 2.5, 4); }
+}
+
+/** Il kart: telaio a vista, musetto, fiancate e il pilota in mezzo. */
+function kart(g, T, color, paint, num, style) {
+  const L = T.len;
+  g.strokeStyle = '#9aa0b8'; g.lineWidth = 2;
+  for (const s of [-1, 1]) { g.beginPath(); g.moveTo(-L / 2 + 3, s * 6); g.lineTo(L / 2 - 4, s * 5); g.stroke(); }
+  box(g, L / 2 - 6, -8, 7, 16, 3, paint); // musetto
+  for (const s of [-1, 1]) box(g, -6, s * 9 - 3, 12, 6, 2.5, paint); // fiancate
+  box(g, -L / 2 - 1, -8, 6, 16, 2, shade(color, -0.4)); // paraurti e motore
+  box(g, -9, -5.5, 10, 11, 4, '#1d2c47', null); // sedile
+  helmet(g, -2, 0, 5.2, '#fff', color, style);
+  g.strokeStyle = INK; g.lineWidth = 1.6; g.beginPath(); g.arc(5, 0, 3.5, -1.2, 1.2); g.stroke(); // volante
+  number(g, L / 2 - 3, num);
 }
 
 /** La F1: più lunga e affilata, alettoni larghi, halo e pinna sul cofano. */

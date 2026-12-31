@@ -1,7 +1,8 @@
 import { startApp, $ } from './comune/app.js';
 import { sfx, unlockAudio, toggleMute, setTune, engine } from './comune/audio.js';
 import { Game, LAPS, MAX_CARS, CUPS, POINTS } from './game.js';
-import { CARS, LEVELS, MENU } from './physics.js';
+import { CARS, LEVELS, MENU, gearsOf } from './physics.js';
+import { drawDial } from './dial.js';
 import { N, at, TRACKS, setTrack, surprise } from './track.js';
 import { Predictor, ahead } from './predict.js';
 import { Renderer, trackThumb } from './render.js';
@@ -20,6 +21,7 @@ const pref = {
   set: (k, v) => { try { localStorage.setItem(`cordoli-${k}`, v); } catch { /* memoria non disponibile */ } },
 };
 let autoGas = pref.get('gas', 'auto') === 'auto';
+let handShift = pref.get('cambio') === 'mano', shifter = 1; // cambio automatico o a mano
 let spin = pref.get('vista', 'fissa') === 'gira';
 let shadow = pref.get('fantasma', 'si') === 'si', more = false; // il fantasma, e le opzioni in più nella scelta
 let tape = [], lastTape = [], tapeLap = -1, ghost = null, ghostId = '', viewAt = 0;
@@ -42,12 +44,20 @@ function command() {
   const s = (has('ArrowRight', 'd', 'right') ? 1 : 0) - (has('ArrowLeft', 'a', 'left') ? 1 : 0);
   const b = has('ArrowDown', 's', ' ', 'brake') ? 1 : 0;
   const t = has('Shift', 't', 'x', 'turbo') ? 1 : 0;
-  const g = !b && (autoGas || t || has('ArrowUp', 'w', 'gas')) ? 1 : 0;
-  return { s, g, b, t };
+  const p = !b && has('ArrowUp', 'w', 'gas') ? 1 : 0; // il gas premuto davvero: serve alla partenza
+  const g = !b && (autoGas || t || p) ? 1 : 0;
+  const m = handShift && view && gearsOf(view.kind) > 1 ? shifter : 0;
+  return { s, g, b, t, m, p };
+}
+/** Cambio a mano: su o giù di una marcia. */
+function shift(d) {
+  if (!view || !handShift) return;
+  shifter = Math.max(1, Math.min(gearsOf(view.kind), shifter + d));
+  sendInput();
 }
 function sendInput() {
   if (!running) return;
-  const c = command(), text = `${c.s}${c.g}${c.b}${c.t}`, t = now();
+  const c = command(), text = `${c.s}${c.g}${c.b}${c.t}${c.m}${c.p}`, t = now();
   if (text === sent && t - sentAt < 0.25) return;
   sent = text; sentAt = t;
   act({ type: 'in', ...c, n: predictor.input(c, t) });
@@ -56,6 +66,7 @@ addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || !running) return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(k)) e.preventDefault();
+  if (!e.repeat && (k === 'e' || k === 'q')) shift(k === 'e' ? 1 : -1);
   keys.add(k); sendInput();
 });
 addEventListener('keyup', (e) => { keys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key); sendInput(); });
@@ -65,6 +76,7 @@ const keyAt = (e) => document.elementFromPoint(e.clientX, e.clientY)?.closest('[
 function paintPad() { for (const b of pad.querySelectorAll('[data-key]')) b.classList.toggle('down', [...touch.values()].includes(b.dataset.key)); }
 function finger(e, on) {
   const key = on && keyAt(e);
+  if (key && key !== touch.get(e.pointerId) && (key === 'up' || key === 'down')) shift(key === 'up' ? 1 : -1);
   if (key) touch.set(e.pointerId, key); else touch.delete(e.pointerId);
   paintPad(); sendInput();
 }
@@ -98,6 +110,8 @@ function choiceHtml() {
   const cup = view.cups;
   const yes = (type, label, on) => `<div class="opts"><span>${label}</span>${opt({ type, on: true }, 'Sì', on)}${opt({ type, on: false }, 'No', !on)}</div>`;
   const local = `<div class="opts"><span>Acceleratore</span>${opt({ local: 'gas', v: 'auto' }, 'Automatico', autoGas)}${opt({ local: 'gas', v: 'mano' }, 'A mano', !autoGas)}</div>
+    <div class="opts"><span>Cambio</span>${opt({ local: 'cambio', v: 'auto' }, 'Automatico', !handShift)}${opt({ local: 'cambio', v: 'mano' }, 'A mano', handShift)}</div>
+    ${handShift ? '<p class="sub">Le marce si cambiano con ▲ e ▼ (tasti E e Q). Nella marcia giusta vai un po\' più forte che in automatico. Il kart ha una marcia sola.</p>' : ''}
     <div class="opts"><span>👻 Fantasma del tuo record</span>${opt({ local: 'fantasma', v: 'si' }, 'Sì', shadow)}${opt({ local: 'fantasma', v: 'no' }, 'No', !shadow)}</div>`;
   const stats = `<p class="sub"><b>${car.name}:</b> ${car.note}<br><span class="stat">Velocità ${stars(car.stars[0])} · Curve ${stars(car.stars[1])} · Freni ${stars(car.stars[2])}</span></p>`;
   const people = view.players.length, bots = view.grid.length - people;
@@ -110,13 +124,14 @@ function choiceHtml() {
       <button type="button" class="other more" data-a='{"local":"altro"}'>${more ? 'Meno opzioni ▲' : 'Altre opzioni ▼'}</button>
       ${more ? `${yes('qualify', '⏱ Qualifica', view.qualify)}${view.qualify ? '<p class="sub">Prima un giro contro il tempo: chi è più veloce parte davanti.</p>' : ''}
       ${yes('aero', '💨 Scia', view.aero)}${view.aero ? '<p class="sub">Dietro a un\'altra auto vai più forte.</p>' : ''}
+      ${yes('drs', '📡 DRS', view.drs)}${view.drs ? '<p class="sub">Come in F1: a meno di un secondo da chi ti sta davanti vai più veloce, anche oltre la scia.</p>' : ''}
       ${yes('nitro', '🚀 Turbo', view.nitro)}${view.nitro ? '<p class="sub">Una spinta una volta a giro: pulsante TURBO, o tasto T.</p>' : ''}
       ${yes('night', '🌙 Gara di notte', view.night)}${view.night ? '<p class="sub">Si vede bene solo dove arrivano i fari.</p>' : ''}
       ${yes('damage', '🔧 Danni', view.damage)}${view.damage ? '<p class="sub">Troppi colpi e l\'auto rallenta: per ripararla passa ai box, a sinistra sul rettilineo.</p>' : ''}
       ${yes('safety', '🚨 Safety car', view.safety)}${view.safety ? '<p class="sub">Dopo un incidente grosso tutti in fila dietro alla safety car, poi si riparte.</p>' : ''}
       ${yes('pits', '⛽ Soste ai box', view.pits)}${view.pits ? '<p class="sub">Gomme e benzina si consumano. Un pieno basta per circa 4 giri: la corsia dei box è a sinistra sul rettilineo.</p>' : ''}
       ${local}` : ''}`
-    : `<p class="sub">${view.elim ? 'Eliminazione' : `${view.teams ? 'A squadre · ' : ''}${view.laps} ${view.laps > 1 ? 'giri' : 'giro'}`} · ${METEO[view.meteo]}${view.qualify ? ' · con qualifica' : ''}${view.aero ? ' · scia' : ''}${view.nitro ? ' · turbo' : ''}${view.night ? ' · di notte' : ''}${view.damage ? ' · danni' : ''}${view.safety ? ' · safety car' : ''} · ${view.pits ? 'con soste ai box' : 'senza soste'} · ${bots ? `${bots} auto del computer (${LEVELS[view.level].name})` : 'senza auto del computer'}</p>`;
+    : `<p class="sub">${view.elim ? 'Eliminazione' : `${view.teams ? 'A squadre · ' : ''}${view.laps} ${view.laps > 1 ? 'giri' : 'giro'}`} · ${METEO[view.meteo]}${view.qualify ? ' · con qualifica' : ''}${view.aero ? ' · scia' : ''}${view.drs ? ' · DRS' : ''}${view.nitro ? ' · turbo' : ''}${view.night ? ' · di notte' : ''}${view.damage ? ' · danni' : ''}${view.safety ? ' · safety car' : ''} · ${view.pits ? 'con soste ai box' : 'senza soste'} · ${bots ? `${bots} auto del computer (${LEVELS[view.level].name})` : 'senza auto del computer'}</p>`;
   return `<div class="card"><h2>${boss ? 'Prepara la gara' : cup ? '🏆 Campionato' : `${TRACKS[view.track].name} · ${car.name}`}</h2>
     ${boss ? `<div class="opts modes">${opt({ type: 'cup', n: 0 }, '🏁 Gara', !cup && !view.elim && !view.teams)}${opt({ type: 'cup', n: cup || CUPS[0] }, '🏆 Campionato', !!cup)}${opt({ type: 'elim' }, '❌ Eliminazione', view.elim)}${opt({ type: 'teams' }, '👥 Squadre', view.teams)}</div>` : ''}
     ${boss && cup ? `<div class="opts"><span>Gare del campionato</span>${CUPS.map((n) => opt({ type: 'cup', n, x: 1 }, n, cup === n)).join('')}</div>` : ''}
@@ -179,6 +194,7 @@ $('screen').addEventListener('click', (e) => {
   if (a.local === 'chiudi') refresh();
   else if (a.local === 'garage') openGarage();
   else if (a.local === 'altro') { more = !more; refresh(); }
+  else if (a.local === 'cambio') { handShift = a.v === 'mano'; pref.set('cambio', a.v); refresh(); }
   else if (a.local === 'fantasma') { shadow = a.v === 'si'; pref.set('fantasma', a.v); refresh(); }
   else if (a.local) { autoGas = a.v === 'auto'; pref.set('gas', a.v); refresh(); } else act(a);
 });
@@ -190,7 +206,8 @@ function refresh() {
   running = phase === 'semaforo' || phase === 'gara' || phase === 'fine';
   const driving = (phase === 'semaforo' || phase === 'gara') && !!view.cars[seat] && !view.cars[seat].out;
   pad.hidden = !driving;
-  pad.classList.toggle('manual', !autoGas);
+  pad.classList.toggle('manual', !autoGas || phase === 'semaforo'); // in partenza il GAS c'è sempre
+  $('shift').hidden = !handShift || gearsOf(view.kind) < 2;
   $('turbo').hidden = !view.nitro; $('turbo').classList.toggle('empty', !view.cars[seat]?.charge);
   $('hud').hidden = !running;
   const racing = phase === 'semaforo' || phase === 'gara';
@@ -245,10 +262,12 @@ function gauges(c) {
     $(id).style.width = `${Math.round(v * 100)}%`;
     $(id).style.background = v > 0.45 ? '#4fe07c' : v > 0.2 ? '#ffd23f' : '#ff4d5e';
   }
+  if (view.phase === 'gara' && view.clock < 1.2 && c.turbo > 0 && launched !== view.race) { launched = view.race; flash = { text: '🚀 Partenza lampo!', until: now() + 1.5 }; }
+  else if (view.phase === 'gara' && view.clock < 0.5 && c.stall > 0 && launched !== view.race) { launched = view.race; flash = { text: '💨 Gas troppo presto: le ruote pattinano', until: now() + 1.8 }; }
   note(c, c.service > 0 ? `🔧 Pit stop… ${Math.ceil(c.service)}` : c.hurt > 0.55 ? '🔧 Auto danneggiata: ai box!' : c.fuel <= 0 ? '⛽ Sei a secco: ai box!' : c.fuel < 0.25 ? '⛽ Poca benzina: ai box!' : c.wear > 0.75 ? '🛞 Gomme finite: ai box!' : '');
 }
 
-let boosting = false;
+let boosting = false, launched = 0;
 let wrongSince = 0, flash = null;
 function note(c, text) {
   const p = c && !c.done && !c.out && view.phase === 'gara' ? at(c.i) : null;
@@ -256,6 +275,7 @@ function note(c, text) {
   const trouble = c?.crash > 0 ? (c.rolled ? '💥 Ribaltato!' : '🌀 Testacoda!') : c?.stress > 0.3 || (CARS[c?.kind]?.trailer && Math.abs(Math.sin((c.a - c.ta) / 2)) > 0.47 && Math.hypot(c.vx, c.vy) > 170) ? '⚠️ Rallenta, sbanda!' : '';
   const last = view.knock && view.phase === 'gara' && c && !c.out && !c.done && view.order.filter((i) => !view.cars[i].out).at(-1) === seat;
   put('note', (flash && now() < flash.until ? flash.text : '') || trouble || (view.pace ? '🚨 Safety car: in fila, piano' : '') || (wrongSince && now() - wrongSince > 0.8 ? '⚠️ Contromano!' : text)
+    || (view.phase === 'semaforo' && view.countdown <= 3 && !view.cup ? '<small>Dai GAS all\'ultimo momento per scattare</small>' : '')
     || (view.cup && view.phase === 'semaforo' ? `Gara ${view.cup.done + 1} di ${view.cup.races}<br>${TRACKS[view.track].name} · ${CARS[view.kind].name}` : '') || (last && view.clock > 5 ? '⚠️ Sei ultimo: rischi di uscire!' : ''));
 }
 const put = (id, html) => { const el = $(id); if (el.dataset.v !== html) { el.dataset.v = html; el.innerHTML = html; } };
@@ -325,6 +345,12 @@ function frame(stamp) {
   renderer.draw(camera(dt, cars), cars, { time: t, lights, me: seat, base: baseScale(), rain: running && view.rain, ghost: spook,
     night: running && view.night, pace: view.pace && { p: view.pace.p + view.pace.v * Math.min(0.3, t - viewAt) } });
   if (running) renderer.map($('map'), cars, seat);
+  const car = cars[seat];
+  $('dial').hidden = !running || !car;
+  if (running && car) {
+    const forward = car.vx * Math.cos(car.a) + car.vy * Math.sin(car.a);
+    drawDial($('dial'), Math.hypot(car.vx, car.vy), car.gear, gearsOf(car.kind), forward < -20, view.cars[seat]?.drs);
+  }
   const me = cars[seat];
   if (me && (view.phase === 'gara' || view.phase === 'semaforo') && !view.cars[seat].done && !view.cars[seat].out) {
     const T = CARS[me.kind], speed = Math.hypot(me.vx, me.vy);
@@ -423,7 +449,7 @@ const app = startApp({
     if (view?.phase === 'gara' && v.phase === 'fine') gain = saveRace(v, seat)?.guadagno ?? 0;
     surprise(v.seed);
     view = v; viewAt = now();
-    if (v.phase === 'semaforo' && was !== v.race) { keys.clear(); touch.clear(); paintPad(); renderer.clear(); predictor.reset(); cam = null; sent = ''; }
+    if (v.phase === 'semaforo' && was !== v.race) { shifter = 1; keys.clear(); touch.clear(); paintPad(); renderer.clear(); predictor.reset(); cam = null; sent = ''; }
     if (v.cars.length && !app.isHost()) predictor.snapshot(v, seat, now()); else if (!v.cars.length) predictor.reset();
     refresh(); hud(); wearLook();
     if (ended) { sfx.finish(); const c = v.cars[v.cup.table[0].seat]; if (c) renderer.party(c.x, c.y); }

@@ -17,7 +17,7 @@ const go = (n, set = {}) => { const g = new Game(people(n)); Object.assign(g, se
 
 describe('safety car', () => {
   it('dopo un botto grosso il gruppo si ricompatta, poi si riparte', () => {
-    const g = go(1, { safety: true, laps: 5 });
+    const g = go(1, { safety: true, laps: 5, drs: false }); // col DRS il gruppo è già compatto
     run(g, 22);
     const spread = () => { const p = g.cars.map((c) => c.prog); return (Math.max(...p) - Math.min(...p)) * STEP; };
     const slow = g.cars[0]; // resta indietro

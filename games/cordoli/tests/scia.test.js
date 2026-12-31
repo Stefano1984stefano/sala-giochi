@@ -105,3 +105,20 @@ it('la fotografia compatta si riapre uguale e pesa un terzo in meno', () => {
   expect(unpackView(JSON.parse(small))).toEqual(v);
   expect(small.length).toBeLessThan(JSON.stringify(v).length * 0.65);
 });
+
+describe('DRS', () => {
+  it.each([true, false])('a meno di un secondo dall\'auto davanti (acceso: %s)', (on) => {
+    const g = new Game([{ name: 'A', color: 0 }, { name: 'B', color: 1 }]);
+    g.action(0, { type: 'bots', n: 0 });
+    g.action(0, { type: 'drs', on });
+    g.action(0, { type: 'go' });
+    g.phase = 'gara';
+    const [a, b] = g.cars;
+    a.prog = 40; b.prog = 36; b.mark = 36; a.times = new Map([[36, 1]]); b.times = new Map([[36, 1.5]]);
+    g.openDrs();
+    expect([!!a.drs, !!b.drs]).toEqual([false, on]);
+    b.times.set(36, 2.5);
+    g.openDrs();
+    expect(!!b.drs).toBe(false);
+  });
+});
