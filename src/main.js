@@ -24,7 +24,7 @@ function safeCover(path) {
   if (!path.startsWith("/copertine/") || path.includes("..") || path.includes("\\")) {
     return null;
   }
-  if (!path.endsWith(".svg") && !path.endsWith(".png")) return null;
+  if (!path.endsWith(".svg") && !path.endsWith(".png") && !path.endsWith(".jpg")) return null;
   return import.meta.env.BASE_URL + path.slice(1);
 }
 
