@@ -147,6 +147,8 @@ export const games = [
     description: "Sparatutto a ondate di nemici",
     players: "1",
     preview: "default",
+    cover: "/copertine/ondate.jpg",
+    icon: "/copertine/ondate-icona.jpg",
     status: "available",
     href: "/ondate/",
   },
